@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayPulse — تنفيذ ومتابعة المدفوعات</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-3xl mx-auto px-4 py-8 space-y-6">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <h1 class="text-2xl font-bold text-emerald-400">PayPulse</h1>
+        <p class="text-sm text-slate-400">إنشاء طلب دفع، رفع إثبات التحويل، وتتبع الحالة لحظياً</p>
+      </div>
+      <div id="ratesBadge" class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-2 text-xs text-slate-300">
+        جاري تحميل الأسعار...
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-800">
+      <button id="tabCreate" onclick="switchTab('create')" class="py-2.5 rounded-lg text-sm font-semibold bg-emerald-500 text-slate-950 transition">
+        إنشاء طلب جديد
+      </button>
+      <button id="tabTrack" onclick="switchTab('track')" class="py-2.5 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 transition">
+        متابعة طلب / إيصال QR
+      </button>
+    </div>
+
+    <!-- Create Order Section -->
+    <section id="createSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <h2 class="text-lg font-bold">بيانات الطلب</h2>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">المبلغ بالدولار (USD)</label>
+          <input id="amountUsd" type="number" step="0.01" min="1" value="100" oninput="recalcTotal()"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">عملة السداد</label>
+          <select id="currency" onchange="recalcTotal()"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400">
+            <option value="EGP">جنيه مصري (EGP)</option>
+            <option value="USD">دولار أمريكي (USD)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-center justify-between">
+        <span class="text-sm text-slate-400">الإجمالي المطلوب سداده:</span>
+        <span id="totalPayableText" class="text-xl font-bold text-emerald-400">--</span>
+      </div>
+
+      <div>
+        <label class="block text-sm text-slate-300 mb-1">تفاصيل المستلم / الحساب المراد الدفع له</label>
+        <input id="targetDetails" type="text" placeholder="مثال: عنوان المحفظة أو بيانات الحساب المستهدف"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+      </div>
+
+      <div>
+        <label class="block text-sm text-slate-300 mb-1">ملاحظات إضافية (اختياري)</label>
+        <textarea id="customerComment" rows="2" placeholder="أي تفاصيل إضافية تخص الطلب..."
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400"></textarea>
+      </div>
+
+      <button id="createOrderBtn" onclick="createOrder()"
+        class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition">
+        تأكيد وإنشاء الطلب
+      </button>
+
+      <div id="createdResult" class="hidden bg-emerald-950/40 border border-emerald-700/60 rounded-xl p-4 space-y-2">
+        <p class="text-sm text-emerald-300 font-semibold">تم إنشاء الطلب بنجاح! احتفظ بكود المتابعة:</p>
+        <div class="flex items-center justify-between bg-slate-950 px-3 py-2 rounded-lg border border-slate-800">
+          <span id="newOrderCode" class="font-mono text-lg font-bold text-white"></span>
+          <button onclick="openOrderInTrack()" class="text-xs bg-emerald-500 text-slate-950 font-bold px-3 py-1.5 rounded-lg">
+            متابعة ورفع الإثبات
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Track Order Section -->
+    <section id="trackSection" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+      <h2 class="text-lg font-bold">متابعة حالة الطلب وإصدار الإيصال</h2>
+
+      <div class="flex gap-2">
+        <input id="trackCodeInput" type="text" placeholder="أدخل كود الطلب مثل: PP-123456"
+          class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white uppercase focus:outline-none focus:border-emerald-400" />
+        <button onclick="loadOrderByCode()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-5 rounded-xl">
+          بحث
+        </button>
+      </div>
+
+      <div id="orderDetailsCard" class="hidden bg-slate-950 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <span class="text-xs text-slate-400">كود الطلب</span>
+            <p id="dOrderCode" class="font-mono text-lg font-bold text-white"></p>
+          </div>
+          <span id="dStatusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300"></span>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3 text-sm">
+          <div><span class="text-slate-400">المبلغ (USD):</span> <strong id="dAmountUsd"></strong></div>
+          <div><span class="text-slate-400">الإجمالي المطلوب:</span> <strong id="dTotalPayable" class="text-emerald-400"></strong></div>
+          <div class="sm:col-span-2"><span class="text-slate-400">بيانات التنفيذ:</span> <strong id="dTarget"></strong></div>
+          <div id="dAdminNoteWrap" class="sm:col-span-2 hidden">
+            <span class="text-slate-400">ملاحظة الإدارة:</span> <strong id="dAdminNote" class="text-sky-300"></strong>
+          </div>
+          <div id="dConfirmRefWrap" class="sm:col-span-2 hidden">
+            <span class="text-slate-400">مرجع التنفيذ:</span> <strong id="dConfirmRef" class="font-mono text-emerald-300"></strong>
+          </div>
+        </div>
+
+        <!-- Upload Proof -->
+        <div id="proofUploadBox" class="border-t border-slate-800 pt-4 space-y-3">
+          <label class="block text-sm font-semibold text-slate-200">رفع صورة إثبات التحويل</label>
+          <input id="proofFile" type="file" accept="image/*"
+            class="block w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-800 file:text-emerald-300 hover:file:bg-slate-700" />
+          <button id="uploadProofBtn" onclick="uploadProof()"
+            class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-sm">
+            رفع الإثبات وإرسال للمراجعة
+          </button>
+          <p id="proofStatusMsg" class="text-xs text-slate-400"></p>
+        </div>
+
+        <!-- QR Digital Receipt -->
+        <div id="qrReceiptBox" class="hidden border-t border-slate-800 pt-5 flex flex-col items-center text-center space-y-3">
+          <span class="text-xs uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full font-bold">
+            إيصال رقمي مؤكد — COMPLETED
+          </span>
+          <div id="qrcodeContainer" class="bg-white p-3 rounded-xl"></div>
+          <p id="qrSummaryText" class="text-xs text-slate-400 max-w-sm"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
+    const SUPABASE_ANON_KEY = "Sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
+    const BUCKET_NAME = "payment-proofs";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentSettings = { fee_percent: 5, usd_to_egp: 50, payment_methods: {} };
+    let activeOrder = null;
+    let realtimeChannel = null;
+
+    const STATUS_LABELS = {
+      PENDING_PROOF: { text: "بانتظار إثبات الدفع", cls: "bg-amber-500/20 text-amber-300" },
+      UNDER_REVIEW: { text: "قيد المراجعة", cls: "bg-sky-500/20 text-sky-300" },
+      COMPLETED: { text: "مكتمل ومؤكد", cls: "bg-emerald-500/20 text-emerald-300" },
+      REJECTED: { text: "مرفوض", cls: "bg-rose-500/20 text-rose-300" }
+    };
+
+    function switchTab(tab) {
+      const isCreate = tab === "create";
+      document.getElementById("createSection").classList.toggle("hidden", !isCreate);
+      document.getElementById("trackSection").classList.toggle("hidden", isCreate);
+
+      document.getElementById("tabCreate").className = isCreate
+        ? "py-2.5 rounded-lg text-sm font-semibold bg-emerald-500 text-slate-950 transition"
+        : "py-2.5 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 transition";
+
+      document.getElementById("tabTrack").className = !isCreate
+        ? "py-2.5 rounded-lg text-sm font-semibold bg-emerald-500 text-slate-950 transition"
+        : "py-2.5 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 transition";
+    }
+
+    async function loadSettings() {
+      const { data, error } = await sb.from("settings").select("*").eq("id", 1).single();
+      if (!error && data) {
+        currentSettings = data;
+      }
+      document.getElementById("ratesBadge").textContent =
+        `1 USD = ${currentSettings.usd_to_egp} EGP | الرسوم: ${currentSettings.fee_percent}%`;
+      recalcTotal();
+    }
+
+    function computePayable(amountUsd, currency) {
+      const rate = currency === "EGP" ? Number(currentSettings.usd_to_egp) : 1;
+      const feeMultiplier = 1 + Number(currentSettings.fee_percent) / 100;
+      const total = Number(amountUsd) * rate * feeMultiplier;
+      return { rate, total: Number(total.toFixed(2)) };
+    }
+
+    function recalcTotal() {
+      const usd = parseFloat(document.getElementById("amountUsd").value) || 0;
+      const currency = document.getElementById("currency").value;
+      const { total } = computePayable(usd, currency);
+      document.getElementById("totalPayableText").textContent =
+        usd > 0 ? `${total.toLocaleString()} ${currency}` : "--";
+    }
+
+    function generateOrderCode() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      return `PP-${rand}`;
+    }
+
+    async function createOrder() {
+      const amountUsd = parseFloat(document.getElementById("amountUsd").value);
+      const currency = document.getElementById("currency").value;
+      const targetDetails = document.getElementById("targetDetails").value.trim();
+      const customerComment = document.getElementById("customerComment").value.trim();
+
+      if (!amountUsd || amountUsd <= 0) {
+        alert("من فضلك أدخل مبلغاً صحيحاً أكبر من صفر.");
+        return;
+      }
+      if (!targetDetails) {
+        alert("من فضلك أدخل بيانات المستلم أو الحساب.");
+        return;
+      }
+
+      const btn = document.getElementById("createOrderBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري الإنشاء...";
+
+      const { rate, total } = computePayable(amountUsd, currency);
+      const orderCode = generateOrderCode();
+
+      const { data, error } = await sb
+        .from("orders")
+        .insert([{
+          order_code: orderCode,
+          amount_usd: amountUsd,
+          currency,
+          fee_percent: currentSettings.fee_percent,
+          applied_rate: rate,
+          total_payable: total,
+          target_details: targetDetails,
+          customer_comment: customerComment || null,
+          status: "PENDING_PROOF"
+        }])
+        .select()
+        .single();
+
+      btn.disabled = false;
+      btn.textContent = "تأكيد وإنشاء الطلب";
+
+      if (error) {
+        alert("حدث خطأ أثناء إنشاء الطلب: " + error.message);
+        return;
+      }
+
+      activeOrder = data;
+      document.getElementById("newOrderCode").textContent = data.order_code;
+      document.getElementById("createdResult").classList.remove("hidden");
+    }
+
+    function openOrderInTrack() {
+      if (!activeOrder) return;
+      document.getElementById("trackCodeInput").value = activeOrder.order_code;
+      switchTab("track");
+      loadOrderByCode();
+    }
+
+    async function loadOrderByCode() {
+      const code = document.getElementById("trackCodeInput").value.trim().toUpperCase();
+      if (!code) return;
+
+      const { data, error } = await sb
+        .from("orders")
+        .select("*")
+        .eq("order_code", code)
+        .single();
+
+      if (error || !data) {
+        alert("لم يتم العثور على طلب بهذا الكود.");
+        return;
+      }
+
+      renderOrder(data);
+      subscribeToOrder(data.order_code);
+    }
+
+    function renderOrder(order) {
+      activeOrder = order;
+      document.getElementById("orderDetailsCard").classList.remove("hidden");
+      document.getElementById("dOrderCode").textContent = order.order_code;
+
+      const st = STATUS_LABELS[order.status] || { text: order.status, cls: "bg-slate-700 text-white" };
+      const badge = document.getElementById("dStatusBadge");
+      badge.textContent = st.text;
+      badge.className = `px-3 py-1 rounded-full text-xs font-bold ${st.cls}`;
+
+      document.getElementById("dAmountUsd").textContent = `${order.amount_usd} USD`;
+      document.getElementById("dTotalPayable").textContent = `${order.total_payable} ${order.currency}`;
+      document.getElementById("dTarget").textContent = order.target_details;
+
+      const noteWrap = document.getElementById("dAdminNoteWrap");
+      if (order.admin_note) {
+        document.getElementById("dAdminNote").textContent = order.admin_note;
+        noteWrap.classList.remove("hidden");
+      } else {
+        noteWrap.classList.add("hidden");
+      }
+
+      const refWrap = document.getElementById("dConfirmRefWrap");
+      if (order.confirmation_ref) {
+        document.getElementById("dConfirmRef").textContent = order.confirmation_ref;
+        refWrap.classList.remove("hidden");
+      } else {
+        refWrap.classList.add("hidden");
+      }
+
+      const proofMsg = document.getElementById("proofStatusMsg");
+      if (order.payment_proof_url) {
+        proofMsg.innerHTML = `تم رفع إثبات الدفع مسبقاً — <a href="${order.payment_proof_url}" target="_blank" class="underline text-sky-400">عرض الصورة</a>`;
+      } else {
+        proofMsg.textContent = "لم يتم رفع صورة إثبات الدفع بعد.";
+      }
+
+      const qrBox = document.getElementById("qrReceiptBox");
+      if (order.status === "COMPLETED") {
+        qrBox.classList.remove("hidden");
+        const container = document.getElementById("qrcodeContainer");
+        container.innerHTML = "";
+        const payload = JSON.stringify({
+          app: "PayPulse",
+          order_code: order.order_code,
+          amount_usd: order.amount_usd,
+          total_payable: `${order.total_payable} ${order.currency}`,
+          ref: order.confirmation_ref || "VERIFIED",
+          status: order.status
+        });
+        new QRCode(container, { text: payload, width: 150, height: 150 });
+        document.getElementById("qrSummaryText").textContent =
+          `إيصال مؤكد للطلب ${order.order_code} بقيمة ${order.total_payable} ${order.currency}`;
+      } else {
+        qrBox.classList.add("hidden");
+      }
+    }
+
+    async function uploadProof() {
+      if (!activeOrder) return;
+      const fileInput = document.getElementById("proofFile");
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("من فضلك اختر صورة إثبات التحويل أولاً.");
+        return;
+      }
+
+      const btn = document.getElementById("uploadProofBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري الرفع...";
+
+      const ext = file.name.split(".").pop() || "png";
+      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await sb.storage
+        .from(BUCKET_NAME)
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) {
+        btn.disabled = false;
+        btn.textContent = "رفع الإثبات وإرسال للمراجعة";
+        alert("فشل رفع الصورة: " + uploadError.message);
+        return;
+      }
+
+      const { data: publicUrlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+      const proofUrl = publicUrlData.publicUrl;
+
+      const { data: updated, error: updateError } = await sb
+        .from("orders")
+        .update({
+          payment_proof_url: proofUrl,
+          status: "UNDER_REVIEW",
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", activeOrder.id)
+        .select()
+        .single();
+
+      btn.disabled = false;
+      btn.textContent = "رفع الإثبات وإرسال للمراجعة";
+
+      if (updateError) {
+        alert("تم رفع الصورة لكن تعذر تحديث حالة الطلب: " + updateError.message);
+        return;
+      }
+
+      renderOrder(updated);
+    }
+
+    function subscribeToOrder(orderCode) {
+      if (realtimeChannel) {
+        sb.removeChannel(realtimeChannel);
+      }
+      realtimeChannel = sb
+        .channel(`order-${orderCode}`)
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "orders", filter: `order_code=eq.${orderCode}` },
+          (payload) => {
+            renderOrder(payload.new);
+          }
+        )
+        .subscribe();
+    }
+
+    loadSettings();
+  </script>
+</body>
+  </html>
+            
