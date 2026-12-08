@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayPulse — لوحة تحكم الأدمن</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-5xl mx-auto px-4 py-8 space-y-8">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <h1 class="text-2xl font-bold text-emerald-400">PayPulse Admin</h1>
+        <p class="text-sm text-slate-400">إدارة سعر الصرف والرسوم ومراجعة وتأكيد الطلبات</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="loadAllData()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm px-4 py-2 rounded-xl">
+          تحديث البيانات
+        </button>
+        <a href="./index.html" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-4 py-2 rounded-xl">
+          صفحة العميل
+        </a>
+      </div>
+    </header>
+
+    <!-- Settings Card -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <h2 class="text-lg font-bold text-white">إعدادات التسعير والعمولة</h2>
+      <div class="grid sm:grid-cols-3 gap-4 items-end">
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">سعر الدولار مقابل الجنيه (USD to EGP)</label>
+          <input id="rateInput" type="number" step="0.01"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">نسبة الرسوم (%)</label>
+          <input id="feeInput" type="number" step="0.01"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+        <button id="saveSettingsBtn" onclick="saveSettings()"
+          class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-5 rounded-xl">
+          حفظ الإعدادات
+        </button>
+      </div>
+      <p id="settingsMsg" class="text-xs text-emerald-400"></p>
+    </section>
+
+    <!-- Orders Section -->
+    <section class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-bold text-white">الطلبات الواردة</h2>
+        <select id="statusFilter" onchange="renderOrders()"
+          class="bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white">
+          <option value="ALL">كل الحالات</option>
+          <option value="PENDING_PROOF">بانتظار الإثبات</option>
+          <option value="UNDER_REVIEW">قيد المراجعة</option>
+          <option value="COMPLETED">مكتمل</option>
+          <option value="REJECTED">مرفوض</option>
+        </select>
+      </div>
+
+      <div id="ordersList" class="space-y-4">
+        <p class="text-sm text-slate-400">جاري تحميل الطلبات...</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
+    const SUPABASE_ANON_KEY = "Sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let allOrders = [];
+
+    const STATUS_BADGE = {
+      PENDING_PROOF: { label: "بانتظار الإثبات", cls: "bg-amber-500/20 text-amber-300" },
+      UNDER_REVIEW: { label: "قيد المراجعة", cls: "bg-sky-500/20 text-sky-300" },
+      COMPLETED: { label: "مكتمل", cls: "bg-emerald-500/20 text-emerald-300" },
+      REJECTED: { label: "مرفوض", cls: "bg-rose-500/20 text-rose-300" }
+    };
+
+    async function loadSettings() {
+      const { data, error } = await sb.from("settings").select("*").eq("id", 1).single();
+      if (!error && data) {
+        document.getElementById("rateInput").value = data.usd_to_egp;
+        document.getElementById("feeInput").value = data.fee_percent;
+      }
+    }
+
+    async function saveSettings() {
+      const rate = parseFloat(document.getElementById("rateInput").value);
+      const fee = parseFloat(document.getElementById("feeInput").value);
+      if (isNaN(rate) || rate <= 0 || isNaN(fee) || fee < 0) {
+        alert("من فضلك أدخل قيماً صحيحة لسعر الصرف والرسوم.");
+        return;
+      }
+
+      const btn = document.getElementById("saveSettingsBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري الحفظ...";
+
+      const { error } = await sb
+        .from("settings")
+        .update({ usd_to_egp: rate, fee_percent: fee, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+
+      btn.disabled = false;
+      btn.textContent = "حفظ الإعدادات";
+
+      const msg = document.getElementById("settingsMsg");
+      if (error) {
+        msg.className = "text-xs text-rose-400";
+        msg.textContent = "خطأ أثناء الحفظ: " + error.message;
+      } else {
+        msg.className = "text-xs text-emerald-400";
+        msg.textContent = "تم حفظ الإعدادات بنجاح وتحديث الأسعار للعملاء.";
+      }
+    }
+
+    async function loadOrders() {
+      const { data, error } = await sb
+        .from("orders")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        document.getElementById("ordersList").innerHTML =
+          `<p class="text-sm text-rose-400">تعذر تحميل الطلبات: ${error.message}</p>`;
+        return;
+      }
+
+      allOrders = data || [];
+      renderOrders();
+    }
+
+    function renderOrders() {
+      const filter = document.getElementById("statusFilter").value;
+      const list = document.getElementById("ordersList");
+      const filtered = filter === "ALL" ? allOrders : allOrders.filter(o => o.status === filter);
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">لا توجد طلبات مطابقة للفلتر الحالي.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(order => {
+        const badge = STATUS_BADGE[order.status] || { label: order.status, cls: "bg-slate-700 text-white" };
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div>
+                <span class="font-mono text-base font-bold text-white">${order.order_code}</span>
+                <span class="text-xs text-slate-400 mr-2">${new Date(order.created_at).toLocaleString("ar-EG")}</span>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${badge.cls}">${badge.label}</span>
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-3 text-sm">
+              <div><span class="text-slate-400">المبلغ:</span> <strong>${order.amount_usd} USD</strong></div>
+              <div><span class="text-slate-400">المطلوب:</span> <strong class="text-emerald-400">${order.total_payable} ${order.currency}</strong></div>
+              <div><span class="text-slate-400">سعر الصرف المطبق:</span> <strong>${order.applied_rate}</strong></div>
+              <div class="sm:col-span-3"><span class="text-slate-400">بيانات المستلم:</span> <strong>${escapeHtml(order.target_details)}</strong></div>
+              ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">ملاحظة العميل:</span> <span>${escapeHtml(order.customer_comment)}</span></div>` : ""}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 text-sm">
+              ${order.payment_proof_url
+                ? `<a href="${order.payment_proof_url}" target="_blank" class="bg-sky-500/20 text-sky-300 border border-sky-500/40 px-3.5 py-1.5 rounded-xl text-xs font-bold">فتح صورة إثبات الدفع</a>`
+                : `<span class="text-xs text-amber-300">لم يتم رفع إثبات بعد</span>`
+              }
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
+              <select id="status-${order.id}" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                <option value="PENDING_PROOF" ${order.status === "PENDING_PROOF" ? "selected" : ""}>بانتظار الإثبات</option>
+                <option value="UNDER_REVIEW" ${order.status === "UNDER_REVIEW" ? "selected" : ""}>قيد المراجعة</option>
+                <option value="COMPLETED" ${order.status === "COMPLETED" ? "selected" : ""}>مكتمل (إصدار QR)</option>
+                <option value="REJECTED" ${order.status === "REJECTED" ? "selected" : ""}>مرفوض</option>
+              </select>
+
+              <input id="ref-${order.id}" type="text" value="${escapeAttr(order.confirmation_ref || "")}" placeholder="مرجع التنفيذ / التأكيد"
+                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+
+              <input id="note-${order.id}" type="text" value="${escapeAttr(order.admin_note || "")}" placeholder="ملاحظة للعميل (اختياري)"
+                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+
+            <div class="flex justify-end">
+              <button onclick="updateOrder('${order.id}')"
+                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-5 py-2 rounded-xl">
+                حفظ تحديث الطلب
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function updateOrder(orderId) {
+      const status = document.getElementById(`status-${orderId}`).value;
+      const confirmation_ref = document.getElementById(`ref-${orderId}`).value.trim() || null;
+      const admin_note = document.getElementById(`note-${orderId}`).value.trim() || null;
+
+      const { error } = await sb
+        .from("orders")
+        .update({
+          status,
+          confirmation_ref,
+          admin_note,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", orderId);
+
+      if (error) {
+        alert("فشل تحديث الطلب: " + error.message);
+        return;
+      }
+
+      alert("تم تحديث حالة الطلب بنجاح.");
+      loadOrders();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    function loadAllData() {
+      loadSettings();
+      loadOrders();
+    }
+
+    loadAllData();
+  </script>
+</body>
+  </html>
+  
