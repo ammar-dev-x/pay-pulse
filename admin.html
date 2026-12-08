@@ -1,68 +1,115 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayPulse — لوحة تحكم الأدمن</title>
+  <title>PayPulse — Admin Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <div class="max-w-5xl mx-auto px-4 py-8 space-y-8">
-    <!-- Header -->
+
+  <!-- PIN Login Screen -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl">
+      <div class="text-center space-y-1">
+        <h1 class="text-2xl font-bold text-emerald-400">PayPulse Admin</h1>
+        <p class="text-xs text-slate-400">Enter your PIN code to access the admin dashboard</p>
+      </div>
+
+      <form id="pinForm" onsubmit="handlePinLogin(event)" class="space-y-4">
+        <div>
+          <label for="pinInput" class="block text-sm text-slate-300 mb-1.5">PIN Code</label>
+          <input
+            id="pinInput"
+            type="password"
+            autocomplete="current-password"
+            placeholder="••••••••••••••••••••••••"
+            required
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-sm tracking-wider text-white focus:outline-none focus:border-emerald-400"
+          />
+        </div>
+
+        <p id="pinError" class="hidden text-xs text-rose-400 text-center font-medium">
+          Invalid PIN code. Please try again.
+        </p>
+
+        <button
+          type="submit"
+          class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition"
+        >
+          Unlock Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard (Hidden until PIN verified) -->
+  <div id="adminDashboard" class="hidden max-w-6xl mx-auto px-4 py-8 space-y-8">
     <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
       <div>
         <h1 class="text-2xl font-bold text-emerald-400">PayPulse Admin</h1>
-        <p class="text-sm text-slate-400">إدارة سعر الصرف والرسوم ومراجعة وتأكيد الطلبات</p>
+        <p class="text-sm text-slate-400">Manage exchange rates, fees, payment proofs, and order confirmations</p>
       </div>
-      <div class="flex items-center gap-3">
-        <button onclick="loadAllData()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm px-4 py-2 rounded-xl">
-          تحديث البيانات
+      <div class="flex items-center gap-2.5">
+        <button
+          onclick="loadAllData()"
+          class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl"
+        >
+          Refresh Data
         </button>
-        <a href="./index.html" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-4 py-2 rounded-xl">
-          صفحة العميل
-        </a>
+        <button
+          onclick="logoutAdmin()"
+          class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold px-4 py-2.5 rounded-xl"
+        >
+          Lock / Logout
+        </button>
       </div>
     </header>
 
     <!-- Settings Card -->
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-      <h2 class="text-lg font-bold text-white">إعدادات التسعير والعمولة</h2>
-      <div class="grid sm:grid-cols-3 gap-4 items-end">
+      <h2 class="text-lg font-bold text-white">Pricing &amp; Fee Settings</h2>
+      <div class="grid sm:grid-cols-3 gap-4">
         <div>
-          <label class="block text-sm text-slate-300 mb-1">سعر الدولار مقابل الجنيه (USD to EGP)</label>
-          <input id="rateInput" type="number" step="0.01"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+          <label class="block text-sm text-slate-300 mb-1">USD to EGP Rate</label>
+          <input
+            id="usdToEgpInput"
+            type="number"
+            step="0.01"
+            min="0.01"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400"
+          />
         </div>
         <div>
-          <label class="block text-sm text-slate-300 mb-1">نسبة الرسوم (%)</label>
-          <input id="feeInput" type="number" step="0.01"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+          <label class="block text-sm text-slate-300 mb-1">Fee Percentage (%)</label>
+          <input
+            id="feePercentInput"
+            type="number"
+            step="0.01"
+            min="0"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400"
+          />
         </div>
-        <button id="saveSettingsBtn" onclick="saveSettings()"
-          class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-5 rounded-xl">
-          حفظ الإعدادات
-        </button>
+        <div class="flex items-end">
+          <button
+            onclick="saveSettings()"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-5 rounded-xl transition"
+          >
+            Save Settings
+          </button>
+        </div>
       </div>
-      <p id="settingsMsg" class="text-xs text-emerald-400"></p>
     </section>
 
-    <!-- Orders Section -->
+    <!-- Orders List -->
     <section class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-bold text-white">الطلبات الواردة</h2>
-        <select id="statusFilter" onchange="renderOrders()"
-          class="bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white">
-          <option value="ALL">كل الحالات</option>
-          <option value="PENDING_PROOF">بانتظار الإثبات</option>
-          <option value="UNDER_REVIEW">قيد المراجعة</option>
-          <option value="COMPLETED">مكتمل</option>
-          <option value="REJECTED">مرفوض</option>
-        </select>
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">Incoming Orders</h2>
+        <span id="ordersCount" class="text-xs text-slate-400"></span>
       </div>
-
-      <div id="ordersList" class="space-y-4">
-        <p class="text-sm text-slate-400">جاري تحميل الطلبات...</p>
+      <div id="ordersContainer" class="space-y-4">
+        <p class="text-sm text-slate-400">Loading orders...</p>
       </div>
     </section>
   </div>
@@ -70,127 +117,169 @@
   <script>
     const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
+
+    const ADMIN_PIN = "k9#mP2$vL7@xQ4!nZ8&wR5*";
+    const AUTH_STORAGE_KEY = "paypulse_admin_unlocked";
+
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let allOrders = [];
-
-    const STATUS_BADGE = {
-      PENDING_PROOF: { label: "بانتظار الإثبات", cls: "bg-amber-500/20 text-amber-300" },
-      UNDER_REVIEW: { label: "قيد المراجعة", cls: "bg-sky-500/20 text-sky-300" },
-      COMPLETED: { label: "مكتمل", cls: "bg-emerald-500/20 text-emerald-300" },
-      REJECTED: { label: "مرفوض", cls: "bg-rose-500/20 text-rose-300" }
+    const STATUS_BADGES = {
+      PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/20 text-amber-300" },
+      UNDER_REVIEW: { label: "Under Review", cls: "bg-sky-500/20 text-sky-300" },
+      COMPLETED: { label: "Completed", cls: "bg-emerald-500/20 text-emerald-300" },
+      REJECTED: { label: "Rejected", cls: "bg-rose-500/20 text-rose-300" }
     };
+
+    function showDashboard() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("adminDashboard").classList.remove("hidden");
+      loadAllData();
+    }
+
+    function showLogin() {
+      document.getElementById("adminDashboard").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+      document.getElementById("pinInput").value = "";
+      document.getElementById("pinError").classList.add("hidden");
+    }
+
+    function handlePinLogin(event) {
+      event.preventDefault();
+      const enteredPin = document.getElementById("pinInput").value.trim();
+      const errEl = document.getElementById("pinError");
+
+      if (enteredPin === ADMIN_PIN) {
+        sessionStorage.setItem(AUTH_STORAGE_KEY, "1");
+        errEl.classList.add("hidden");
+        showDashboard();
+      } else {
+        errEl.classList.remove("hidden");
+        document.getElementById("pinInput").select();
+      }
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      showLogin();
+    }
 
     async function loadSettings() {
       const { data, error } = await sb.from("settings").select("*").eq("id", 1).single();
-      if (!error && data) {
-        document.getElementById("rateInput").value = data.usd_to_egp;
-        document.getElementById("feeInput").value = data.fee_percent;
+      if (error) {
+        alert("Failed to load settings: " + error.message);
+        return;
+      }
+      if (data) {
+        document.getElementById("usdToEgpInput").value = data.usd_to_egp ?? 50;
+        document.getElementById("feePercentInput").value = data.fee_percent ?? 0;
       }
     }
 
     async function saveSettings() {
-      const rate = parseFloat(document.getElementById("rateInput").value);
-      const fee = parseFloat(document.getElementById("feeInput").value);
-      if (isNaN(rate) || rate <= 0 || isNaN(fee) || fee < 0) {
-        alert("من فضلك أدخل قيماً صحيحة لسعر الصرف والرسوم.");
+      const usdToEgp = parseFloat(document.getElementById("usdToEgpInput").value);
+      const feePercent = parseFloat(document.getElementById("feePercentInput").value);
+
+      if (isNaN(usdToEgp) || usdToEgp <= 0 || isNaN(feePercent) || feePercent < 0) {
+        alert("Please enter valid exchange rate and fee values.");
         return;
       }
 
-      const btn = document.getElementById("saveSettingsBtn");
-      btn.disabled = true;
-      btn.textContent = "جاري الحفظ...";
-
       const { error } = await sb
         .from("settings")
-        .update({ usd_to_egp: rate, fee_percent: fee, updated_at: new Date().toISOString() })
-        .eq("id", 1);
+        .upsert({
+          id: 1,
+          usd_to_egp: usdToEgp,
+          fee_percent: feePercent,
+          updated_at: new Date().toISOString()
+        });
 
-      btn.disabled = false;
-      btn.textContent = "حفظ الإعدادات";
-
-      const msg = document.getElementById("settingsMsg");
       if (error) {
-        msg.className = "text-xs text-rose-400";
-        msg.textContent = "خطأ أثناء الحفظ: " + error.message;
-      } else {
-        msg.className = "text-xs text-emerald-400";
-        msg.textContent = "تم حفظ الإعدادات بنجاح وتحديث الأسعار للعملاء.";
+        alert("Failed to save settings: " + error.message);
+        return;
       }
+
+      alert("Settings saved successfully.");
     }
 
     async function loadOrders() {
+      const container = document.getElementById("ordersContainer");
       const { data, error } = await sb
         .from("orders")
         .select("*")
         .order("created_at", { ascending: false });
 
       if (error) {
-        document.getElementById("ordersList").innerHTML =
-          `<p class="text-sm text-rose-400">تعذر تحميل الطلبات: ${error.message}</p>`;
+        container.innerHTML = `<p class="text-sm text-rose-400">Failed to load orders: ${escapeHtml(error.message)}</p>`;
         return;
       }
 
-      allOrders = data || [];
-      renderOrders();
-    }
+      const orders = data || [];
+      document.getElementById("ordersCount").textContent = `Total Orders: ${orders.length}`;
 
-    function renderOrders() {
-      const filter = document.getElementById("statusFilter").value;
-      const list = document.getElementById("ordersList");
-      const filtered = filter === "ALL" ? allOrders : allOrders.filter(o => o.status === filter);
-
-      if (!filtered.length) {
-        list.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">لا توجد طلبات مطابقة للفلتر الحالي.</div>`;
+      if (!orders.length) {
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-sm text-slate-400">No orders yet.</div>`;
         return;
       }
 
-      list.innerHTML = filtered.map(order => {
-        const badge = STATUS_BADGE[order.status] || { label: order.status, cls: "bg-slate-700 text-white" };
+      container.innerHTML = orders.map((order) => {
+        const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
         return `
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-              <div>
-                <span class="font-mono text-base font-bold text-white">${order.order_code}</span>
-                <span class="text-xs text-slate-400 mr-2">${new Date(order.created_at).toLocaleString("ar-EG")}</span>
+              <div class="flex items-center gap-3">
+                <span class="font-mono font-bold text-base text-white">${escapeHtml(order.order_code)}</span>
+                <span class="px-3 py-1 rounded-full text-xs font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
               </div>
-              <span class="px-3 py-1 rounded-full text-xs font-bold ${badge.cls}">${badge.label}</span>
+              <span class="text-xs text-slate-400">${order.created_at ? new Date(order.created_at).toLocaleString("en-US") : ""}</span>
             </div>
 
             <div class="grid sm:grid-cols-3 gap-3 text-sm">
-              <div><span class="text-slate-400">المبلغ:</span> <strong>${order.amount_usd} USD</strong></div>
-              <div><span class="text-slate-400">المطلوب:</span> <strong class="text-emerald-400">${order.total_payable} ${order.currency}</strong></div>
-              <div><span class="text-slate-400">سعر الصرف المطبق:</span> <strong>${order.applied_rate}</strong></div>
-              <div class="sm:col-span-3"><span class="text-slate-400">بيانات المستلم:</span> <strong>${escapeHtml(order.target_details)}</strong></div>
-              ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">ملاحظة العميل:</span> <span>${escapeHtml(order.customer_comment)}</span></div>` : ""}
+              <div><span class="text-slate-400">Amount:</span> <strong>${escapeHtml(order.amount_usd)} USD</strong></div>
+              <div><span class="text-slate-400">Total Payable:</span> <strong class="text-emerald-400">${escapeHtml(order.total_payable)} ${escapeHtml(order.currency || "EGP")}</strong></div>
+              <div><span class="text-slate-400">Applied Rate:</span> <strong>${escapeHtml(order.applied_rate)} EGP</strong></div>
+              <div class="sm:col-span-3"><span class="text-slate-400">Recipient Details:</span> <strong>${escapeHtml(order.target_details)}</strong></div>
+              ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">Customer Note:</span> <span>${escapeHtml(order.customer_comment)}</span></div>` : ""}
             </div>
 
             <div class="flex flex-wrap items-center gap-3 text-sm">
-              ${order.payment_proof_url
-                ? `<a href="${order.payment_proof_url}" target="_blank" class="bg-sky-500/20 text-sky-300 border border-sky-500/40 px-3.5 py-1.5 rounded-xl text-xs font-bold">فتح صورة إثبات الدفع</a>`
-                : `<span class="text-xs text-amber-300">لم يتم رفع إثبات بعد</span>`
+              ${
+                order.payment_proof_url
+                  ? `<a href="${escapeAttr(order.payment_proof_url)}" target="_blank" class="bg-sky-500/20 text-sky-300 border border-sky-500/30 px-3.5 py-1.5 rounded-xl text-xs font-bold hover:bg-sky-500/30">View Payment Proof</a>`
+                  : `<span class="text-xs text-amber-300">No payment proof uploaded yet</span>`
               }
             </div>
 
             <div class="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
-              <select id="status-${order.id}" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-                <option value="PENDING_PROOF" ${order.status === "PENDING_PROOF" ? "selected" : ""}>بانتظار الإثبات</option>
-                <option value="UNDER_REVIEW" ${order.status === "UNDER_REVIEW" ? "selected" : ""}>قيد المراجعة</option>
-                <option value="COMPLETED" ${order.status === "COMPLETED" ? "selected" : ""}>مكتمل (إصدار QR)</option>
-                <option value="REJECTED" ${order.status === "REJECTED" ? "selected" : ""}>مرفوض</option>
+              <select id="status-${escapeAttr(order.id)}" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                <option value="PENDING_PROOF" ${order.status === "PENDING_PROOF" ? "selected" : ""}>Pending Proof</option>
+                <option value="UNDER_REVIEW" ${order.status === "UNDER_REVIEW" ? "selected" : ""}>Under Review</option>
+                <option value="COMPLETED" ${order.status === "COMPLETED" ? "selected" : ""}>Completed (Issue QR)</option>
+                <option value="REJECTED" ${order.status === "REJECTED" ? "selected" : ""}>Rejected</option>
               </select>
 
-              <input id="ref-${order.id}" type="text" value="${escapeAttr(order.confirmation_ref || "")}" placeholder="مرجع التنفيذ / التأكيد"
-                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+              <input
+                id="ref-${escapeAttr(order.id)}"
+                type="text"
+                value="${escapeAttr(order.confirmation_ref || "")}"
+                placeholder="Confirmation / Transaction Ref"
+                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+              />
 
-              <input id="note-${order.id}" type="text" value="${escapeAttr(order.admin_note || "")}" placeholder="ملاحظة للعميل (اختياري)"
-                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+              <input
+                id="note-${escapeAttr(order.id)}"
+                type="text"
+                value="${escapeAttr(order.admin_note || "")}"
+                placeholder="Admin note (optional)"
+                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+              />
             </div>
 
             <div class="flex justify-end">
-              <button onclick="updateOrder('${order.id}')"
-                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-5 py-2 rounded-xl">
-                حفظ تحديث الطلب
+              <button
+                onclick="updateOrder('${escapeAttr(order.id)}')"
+                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-5 py-2 rounded-xl transition"
+              >
+                Save Order Update
               </button>
             </div>
           </div>
@@ -214,16 +303,16 @@
         .eq("id", orderId);
 
       if (error) {
-        alert("فشل تحديث الطلب: " + error.message);
+        alert("Failed to update order: " + error.message);
         return;
       }
 
-      alert("تم تحديث حالة الطلب بنجاح.");
+      alert("Order updated successfully.");
       loadOrders();
     }
 
     function escapeHtml(str) {
-      return String(str)
+      return String(str ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -239,7 +328,11 @@
       loadOrders();
     }
 
-    loadAllData();
+    if (sessionStorage.getItem(AUTH_STORAGE_KEY) === "1") {
+      showDashboard();
+    } else {
+      showLogin();
+    }
   </script>
 </body>
 </html>
