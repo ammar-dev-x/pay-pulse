@@ -61,10 +61,6 @@
           <span class="text-slate-400">Current Exchange Rate:</span>
           <span id="calcRate" class="font-semibold text-white">—</span>
         </div>
-        <div class="flex justify-between">
-          <span class="text-slate-400">Fee Percentage:</span>
-          <span id="calcFeePct" class="font-semibold text-white">—</span>
-        </div>
         <div class="flex justify-between border-t border-slate-800 pt-2 text-base">
           <span class="text-slate-200 font-bold">Total Payable (EGP):</span>
           <span id="calcTotalEgp" class="font-extrabold text-emerald-400">0.00 EGP</span>
@@ -135,10 +131,11 @@
     const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
     const BUCKET_NAME = "payment-proofs";
+    const DEFAULT_FEE_PERCENT = 5;
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let currentSettings = { usd_to_egp: 50, fee_percent: 0 };
+    let currentSettings = { usd_to_egp: 50, fee_percent: DEFAULT_FEE_PERCENT };
     let activeOrder = null;
     let realtimeChannel = null;
 
@@ -166,13 +163,14 @@
     async function loadSettings() {
       const { data, error } = await sb.from("settings").select("*").eq("id", 1).single();
       if (!error && data) {
+        const parsedFee = Number(data.fee_percent);
         currentSettings = {
           usd_to_egp: Number(data.usd_to_egp) || 50,
-          fee_percent: Number(data.fee_percent) || 0
+          fee_percent: Number.isFinite(parsedFee) ? parsedFee : DEFAULT_FEE_PERCENT
         };
       }
       document.getElementById("liveRateBadge").textContent =
-        `1 USD = ${currentSettings.usd_to_egp} EGP | Fee: ${currentSettings.fee_percent}%`;
+        `1 USD = ${currentSettings.usd_to_egp} EGP`;
       recalcPreview();
     }
 
@@ -184,7 +182,6 @@
       const totalEgp = baseEgp + (baseEgp * feePct) / 100;
 
       document.getElementById("calcRate").textContent = `${rate} EGP`;
-      document.getElementById("calcFeePct").textContent = `${feePct}%`;
       document.getElementById("calcTotalEgp").textContent = `${totalEgp.toFixed(2)} EGP`;
     }
 
