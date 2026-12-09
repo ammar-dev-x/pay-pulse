@@ -1,66 +1,77 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayPulse | إيصال عملية</title>
+  <title>PayPulse | Transaction Receipt</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
-      --bg: #f3f4f6;
+      --bg-top: #eef2ff;
+      --bg-bottom: #f0fdf4;
       --paper: #ffffff;
-      --text: #111827;
-      --muted: #6b7280;
-      --border: #e5e7eb;
-      --accent: #0f172a;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #4f46e5;
+      --secondary: #0ea5e9;
+      --accent-green: #059669;
+      --soft-blue: #f0f9ff;
+      --soft-blue-border: #bae6fd;
       --success-bg: #dcfce7;
-      --success-text: #166534;
+      --success-text: #15803d;
       --pending-bg: #fef3c7;
-      --pending-text: #92400e;
+      --pending-text: #b45309;
       --danger-bg: #fee2e2;
-      --danger-text: #991b1b;
+      --danger-text: #b91c1c;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
     body {
-      background: var(--bg);
+      background: linear-gradient(160deg, var(--bg-top) 0%, #f8fafc 50%, var(--bg-bottom) 100%);
       color: var(--text);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 20px 12px 40px;
+      padding: 22px 12px 42px;
     }
 
     .receipt-wrapper {
       width: 100%;
-      max-width: 400px;
+      max-width: 405px;
     }
 
     .receipt {
       position: relative;
       background: var(--paper);
-      border-radius: 14px;
-      padding: 24px 20px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.07);
-      border-top: 6px solid var(--accent);
+      border-radius: 18px;
+      padding: 0 20px 24px;
+      box-shadow: 0 14px 34px rgba(79, 70, 229, 0.12);
+      border: 1px solid #e0e7ff;
       overflow: hidden;
+    }
+
+    .top-banner {
+      height: 8px;
+      margin: 0 -20px 20px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent-green));
     }
 
     .watermark {
       position: absolute;
-      top: 52%;
+      top: 54%;
       left: 50%;
       transform: translate(-50%, -50%);
       width: 210px;
-      opacity: 0.045;
+      opacity: 0.04;
       pointer-events: none;
       user-select: none;
     }
@@ -68,22 +79,23 @@
     .header {
       text-align: center;
       padding-bottom: 16px;
-      border-bottom: 1.5px dashed var(--border);
+      border-bottom: 1.5px dashed #cbd5e1;
       position: relative;
       z-index: 1;
     }
 
     .logo-box {
-      width: 74px;
-      height: 74px;
+      width: 76px;
+      height: 76px;
       margin: 0 auto 10px;
       border-radius: 50%;
-      background: #f8fafc;
-      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #eef2ff, #e0f2fe);
+      border: 2px solid #c7d2fe;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
+      box-shadow: 0 6px 14px rgba(14, 165, 233, 0.14);
     }
 
     .logo-box img {
@@ -94,56 +106,75 @@
     }
 
     .brand-name {
-      font-size: 20px;
+      font-size: 21px;
       font-weight: 800;
-      letter-spacing: 0.5px;
-      color: var(--accent);
+      letter-spacing: 0.4px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     .receipt-subtitle {
       font-size: 13px;
       color: var(--muted);
       margin-top: 3px;
+      font-weight: 500;
     }
 
     .status-row {
       display: flex;
       justify-content: center;
-      margin: 14px 0 6px;
+      margin: 14px 0 4px;
     }
 
     .badge {
-      padding: 5px 14px;
+      padding: 6px 16px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
+      letter-spacing: 0.2px;
     }
 
-    .badge.completed { background: var(--success-bg); color: var(--success-text); }
-    .badge.pending   { background: var(--pending-bg); color: var(--pending-text); }
-    .badge.cancelled { background: var(--danger-bg);  color: var(--danger-text); }
+    .badge.completed {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid #86efac;
+    }
+
+    .badge.pending {
+      background: var(--pending-bg);
+      color: var(--pending-text);
+      border: 1px solid #fcd34d;
+    }
+
+    .badge.cancelled {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid #fca5a5;
+    }
 
     .amount-box {
       text-align: center;
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 10px;
-      margin: 14px 0 18px;
+      background: linear-gradient(135deg, var(--soft-blue) 0%, #eef2ff 100%);
+      border: 1px solid var(--soft-blue-border);
+      border-radius: 14px;
+      padding: 15px 12px;
+      margin: 16px 0 18px;
       position: relative;
       z-index: 1;
     }
 
     .amount-label {
       font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 4px;
+      color: #334155;
+      font-weight: 600;
+      margin-bottom: 5px;
     }
 
     .amount-value {
-      font-size: 28px;
+      font-size: 29px;
       font-weight: 800;
-      color: var(--accent);
+      color: var(--primary);
       direction: ltr;
     }
 
@@ -152,7 +183,7 @@
       flex-direction: column;
       gap: 11px;
       padding-bottom: 18px;
-      border-bottom: 1.5px dashed var(--border);
+      border-bottom: 1.5px dashed #cbd5e1;
       position: relative;
       z-index: 1;
     }
@@ -163,22 +194,28 @@
       align-items: flex-start;
       gap: 12px;
       font-size: 13.5px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #f8fafc;
     }
 
     .row .label {
       color: var(--muted);
       white-space: nowrap;
+      font-weight: 500;
     }
 
     .row .val {
-      font-weight: 600;
-      text-align: left;
+      font-weight: 700;
+      color: var(--text);
+      text-align: right;
       word-break: break-all;
     }
 
     .mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       direction: ltr;
+      color: #1e293b;
     }
 
     .qr-section {
@@ -190,10 +227,11 @@
 
     #qrcode {
       display: inline-flex;
-      padding: 8px;
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      padding: 9px;
+      background: #ffffff;
+      border: 1.5px solid #c7d2fe;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.08);
     }
 
     .qr-hint {
@@ -218,14 +256,15 @@
 
     .btn {
       flex: 1;
-      padding: 12px;
+      padding: 13px;
       border: none;
-      border-radius: 10px;
+      border-radius: 12px;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      background: var(--accent);
-      color: #fff;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      color: #ffffff;
+      box-shadow: 0 8px 18px rgba(79, 70, 229, 0.22);
     }
 
     @media print {
@@ -248,171 +287,36 @@
 
   <div class="receipt-wrapper">
     <div class="receipt" id="receiptCard">
+      <div class="top-banner"></div>
       <div id="receiptContent">
         <img src="1796855251727.jpg" alt="" class="watermark" onerror="this.style.display='none'" />
 
         <div class="header">
           <div class="logo-box">
-            <img src="1796855251727.jpg" alt="شعار العرسة" onerror="this.style.display='none'" />
+            <img src="1796855251727.jpg" alt="PayPulse Logo" onerror="this.style.display='none'" />
           </div>
           <div class="brand-name">PayPulse</div>
-          <div class="receipt-subtitle">إيصال معاملة إلكتروني</div>
+          <div class="receipt-subtitle">Electronic Transaction Receipt</div>
           <div class="status-row">
-            <span id="statusBadge" class="badge pending">قيد المراجعة</span>
+            <span id="statusBadge" class="badge pending">Pending Review</span>
           </div>
         </div>
 
         <div class="amount-box">
-          <div class="amount-label">قيمة العملية</div>
+          <div class="amount-label">Transaction Amount</div>
           <div class="amount-value" id="amountDisplay">400.00 USD</div>
         </div>
 
         <div class="details">
           <div class="row">
-            <span class="label">رقم العملية</span>
+            <span class="label">Order ID</span>
             <span class="val mono" id="orderId">PP-725498</span>
           </div>
           <div class="row">
-            <span class="label">الرقم المرجعي</span>
+            <span class="label">Reference Number</span>
             <span class="val mono" id="refNumber">REF-725498</span>
           </div>
           <div class="row">
-            <span class="label">سعر الصرف المطبق</span>
-            <span class="val mono" id="appliedRate">--</span>
-          </div>
-          <div class="row">
-            <span class="label">التاريخ والوقت</span>
-            <span class="val" id="createdAt">--</span>
-          </div>
-        </div>
-
-        <div class="qr-section">
-          <div id="qrcode"></div>
-          <div class="qr-hint">رمز تحقق إلكتروني للإيصال</div>
-        </div>
-
-        <div class="footer-note">
-          هذا الإيصال صادر إلكترونياً من منظومة PayPulse.<br />
-          يُعتد بالبيانات الظاهرة في الإيصال.
-        </div>
-      </div>
-    </div>
-
-    <div class="actions" id="actionBar">
-      <button class="btn" onclick="window.print()">طباعة / حفظ الإيصال PDF</button>
-    </div>
-  </div>
-
-  <script>
-    const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
-    const TABLE_NAME = "orders";
-    const DEFAULT_ORDER_ID = "PP-725498";
-
-    const DEFAULT_RECEIPT = {
-      id: "PP-725498",
-      order_code: "PP-725498",
-      amount_usd: 400,
-      total_payable: 400,
-      currency: "USD",
-      applied_rate: null,
-      status: "PENDING_PROOF",
-      confirmation_ref: "REF-725498",
-      created_at: new Date().toISOString()
-    };
-
-    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    function formatStatus(rawStatus) {
-      const s = String(rawStatus || "").toLowerCase();
-      if (["completed", "approved", "done", "paid", "مكتمل"].includes(s)) {
-        return { text: "مكتملة بنجاح", cls: "completed" };
-      }
-      if (["cancelled", "rejected", "failed", "ملغي", "مرفوض"].includes(s)) {
-        return { text: "ملغاة", cls: "cancelled" };
-      }
-      return { text: "قيد المراجعة", cls: "pending" };
-    }
-
-    function formatDate(isoString) {
-      if (!isoString) return "--";
-      const date = new Date(isoString);
-      if (isNaN(date.getTime())) return "--";
-      return date.toLocaleString("ar-EG", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-    }
-
-    function renderReceipt(orderData, requestedId) {
-      const data = {
-        ...DEFAULT_RECEIPT,
-        id: requestedId || DEFAULT_ORDER_ID,
-        order_code: requestedId || DEFAULT_ORDER_ID,
-        ...(orderData || {})
-      };
-
-      const currency = data.currency || "USD";
-      const rawAmount = data.total_payable ?? data.amount_usd ?? data.amount ?? 400;
-      const formattedAmount = Number(rawAmount || 0).toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
-
-      document.getElementById("amountDisplay").textContent = `${formattedAmount} ${currency}`;
-      document.getElementById("orderId").textContent = data.order_code || data.id || DEFAULT_ORDER_ID;
-      document.getElementById("refNumber").textContent = data.confirmation_ref || data.reference_number || "REF-725498";
-      document.getElementById("appliedRate").textContent = data.applied_rate
-        ? `1 USD = ${data.applied_rate} EGP`
-        : "--";
-      document.getElementById("createdAt").textContent = formatDate(data.created_at);
-
-      const st = formatStatus(data.status);
-      const badge = document.getElementById("statusBadge");
-      badge.textContent = st.text;
-      badge.className = `badge ${st.cls}`;
-
-      const qrBox = document.getElementById("qrcode");
-      qrBox.innerHTML = "";
-      if (typeof QRCode !== "undefined") {
-        new QRCode(qrBox, {
-          text: window.location.href,
-          width: 115,
-          height: 115,
-          colorDark: "#0f172a",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
-      }
-    }
-
-    async function loadReceipt() {
-      const params = new URLSearchParams(window.location.search);
-      const id = (params.get("id") || params.get("order") || params.get("code") || DEFAULT_ORDER_ID).trim();
-
-      // عرض إيصال فوري أولاً حتى لا تتوقف الصفحة أبداً
-      renderReceipt(DEFAULT_RECEIPT, id);
-
-      try {
-        const { data, error } = await supabaseClient
-          .from(TABLE_NAME)
-          .select("id, order_code, amount_usd, total_payable, currency, applied_rate, status, confirmation_ref, created_at")
-          .or(`id.eq.${id},order_code.eq.${id}`)
-          .limit(1)
-          .maybeSingle();
-
-        if (!error && data) {
-          renderReceipt(data, id);
-        }
-      } catch (_) {
-        // نبقي على الإيصال المعروض تلقائياً في حال تعذر الاتصال
-      }
-    }
-
-    loadReceipt();
-  </script>
-</body>
-</html>
+            <span class="label">Applied Exchange Rate</span>
+            <span
+              
