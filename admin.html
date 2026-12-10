@@ -9,11 +9,8 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
 
-  <!-- Toast Banner -->
-  <div id="adminToast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-emerald-500 text-slate-950 font-bold text-xs px-4 py-3 rounded-xl shadow-xl">
-  </div>
+  <div id="adminToast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-emerald-500 text-slate-950 font-bold text-xs px-4 py-3 rounded-xl shadow-xl"></div>
 
-  <!-- PIN Login Screen -->
   <div id="loginScreen" class="min-h-screen flex items-center justify-center px-4">
     <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl">
       <div class="text-center space-y-1">
@@ -24,54 +21,34 @@
       <form id="pinForm" onsubmit="handlePinLogin(event)" class="space-y-4">
         <div>
           <label for="pinInput" class="block text-sm text-slate-300 mb-1.5">PIN Code</label>
-          <input
-            id="pinInput"
-            type="password"
-            autocomplete="current-password"
-            placeholder="••••••••••••••••••••••••"
-            required
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-sm tracking-wider text-white focus:outline-none focus:border-emerald-400"
-          />
+          <input id="pinInput" type="password" autocomplete="off" placeholder="••••••••••••••••••••••••" required
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-sm tracking-wider text-white focus:outline-none focus:border-emerald-400" />
         </div>
-
-        <p id="pinError" class="hidden text-xs text-rose-400 text-center font-medium">
-          Invalid PIN code. Please try again.
-        </p>
-
-        <button
-          type="submit"
-          class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition"
-        >
+        <p id="pinError" class="hidden text-xs text-rose-400 text-center font-medium">Invalid PIN code. Please try again.</p>
+        <button id="unlockBtn" type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition">
           Unlock Dashboard
         </button>
       </form>
     </div>
   </div>
 
-  <!-- Admin Dashboard (Hidden until PIN verified) -->
   <div id="adminDashboard" class="hidden max-w-6xl mx-auto px-4 py-8 space-y-8">
     <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
       <div>
         <h1 class="text-2xl font-bold text-emerald-400">PayPulse Admin</h1>
         <p class="text-sm text-slate-400">Manage exchange rates, fees, payment proofs, and order confirmations</p>
+        <p id="diagStatus" class="text-xs text-amber-300 mt-1">Status: Initializing...</p>
       </div>
       <div class="flex items-center gap-2.5">
-        <button
-          onclick="loadAllData()"
-          class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl"
-        >
+        <button type="button" onclick="loadAllData()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl">
           Refresh Data
         </button>
-        <button
-          onclick="logoutAdmin()"
-          class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold px-4 py-2.5 rounded-xl"
-        >
+        <button type="button" onclick="logoutAdmin()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold px-4 py-2.5 rounded-xl">
           Lock / Logout
         </button>
       </div>
     </header>
 
-    <!-- Quick Stats Bar -->
     <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
         <p class="text-xs text-slate-400">Total Orders</p>
@@ -91,79 +68,43 @@
       </div>
     </section>
 
-    <!-- Settings Card -->
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
       <h2 class="text-lg font-bold text-white">Pricing &amp; Fee Settings</h2>
       <div class="grid sm:grid-cols-3 gap-4">
         <div>
           <label class="block text-sm text-slate-300 mb-1">USD to EGP Rate</label>
-          <input
-            id="usdToEgpInput"
-            type="number"
-            step="0.01"
-            min="0.01"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400"
-          />
+          <input id="usdToEgpInput" type="number" step="0.01" min="0.01"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
         </div>
         <div>
           <label class="block text-sm text-slate-300 mb-1">Fee Percentage (%)</label>
-          <input
-            id="feePercentInput"
-            type="number"
-            step="0.01"
-            min="0"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400"
-          />
+          <input id="feePercentInput" type="number" step="0.01" min="0"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
         </div>
         <div class="flex items-end">
-          <button
-            onclick="saveSettings()"
-            class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-5 rounded-xl transition"
-          >
+          <button type="button" onclick="saveSettings()"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-5 rounded-xl transition">
             Save Settings
           </button>
         </div>
       </div>
     </section>
 
-    <!-- Orders List -->
     <section class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-bold text-white">Incoming Orders</h2>
         <span id="ordersCount" class="text-xs text-slate-400"></span>
       </div>
 
-      <!-- Search & Status Filter Controls -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <input
-          id="orderSearchInput"
-          type="text"
-          oninput="applyOrderFilters()"
-          placeholder="Search by order code, recipient details, or note..."
-          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
-        />
-
+        <input id="orderSearchInput" type="text" oninput="applyOrderFilters()" placeholder="Search by order code, recipient details, or note..."
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
         <div id="statusFilterButtons" class="flex flex-wrap gap-2">
-          <button type="button" data-filter="ALL" onclick="setStatusFilter('ALL')"
-            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">
-            All
-          </button>
-          <button type="button" data-filter="PENDING_PROOF" onclick="setStatusFilter('PENDING_PROOF')"
-            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
-            Pending Proof
-          </button>
-          <button type="button" data-filter="UNDER_REVIEW" onclick="setStatusFilter('UNDER_REVIEW')"
-            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
-            Under Review
-          </button>
-          <button type="button" data-filter="COMPLETED" onclick="setStatusFilter('COMPLETED')"
-            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
-            Completed
-          </button>
-          <button type="button" data-filter="REJECTED" onclick="setStatusFilter('REJECTED')"
-            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
-            Rejected
-          </button>
+          <button type="button" data-filter="ALL" onclick="setStatusFilter('ALL')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">All</button>
+          <button type="button" data-filter="PENDING_PROOF" onclick="setStatusFilter('PENDING_PROOF')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Pending Proof</button>
+          <button type="button" data-filter="UNDER_REVIEW" onclick="setStatusFilter('UNDER_REVIEW')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Under Review</button>
+          <button type="button" data-filter="COMPLETED" onclick="setStatusFilter('COMPLETED')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Completed</button>
+          <button type="button" data-filter="REJECTED" onclick="setStatusFilter('REJECTED')" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Rejected</button>
         </div>
       </div>
 
@@ -176,12 +117,10 @@
   <script>
     const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
-
     const ADMIN_PIN = "k9#mP2$vL7@xQ4!nZ8&wR5*";
     const AUTH_STORAGE_KEY = "paypulse_admin_unlocked";
 
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
+    const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
     let allOrders = [];
     let activeStatusFilter = "ALL";
     let toastTimer = null;
@@ -193,15 +132,20 @@
       REJECTED: { label: "Rejected", cls: "bg-rose-500/20 text-rose-300" }
     };
 
+    function setDiag(msg, isError = false) {
+      const el = document.getElementById("diagStatus");
+      if (!el) return;
+      el.textContent = "Status: " + msg;
+      el.className = "text-xs mt-1 " + (isError ? "text-rose-400 font-bold" : "text-emerald-400");
+    }
+
     function showToast(message) {
       const el = document.getElementById("adminToast");
       if (!el) return;
       el.textContent = message;
       el.classList.remove("hidden");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.classList.add("hidden");
-      }, 2600);
+      toastTimer = setTimeout(() => { el.classList.add("hidden"); }, 2600);
     }
 
     function showDashboard() {
@@ -218,29 +162,43 @@
     }
 
     function handlePinLogin(event) {
-      event.preventDefault();
-      const enteredPin = document.getElementById("pinInput").value.trim();
+      if (event && typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+      const inputEl = document.getElementById("pinInput");
       const errEl = document.getElementById("pinError");
+      const enteredPin = (inputEl ? inputEl.value : "").trim();
 
       if (enteredPin === ADMIN_PIN) {
-        sessionStorage.setItem(AUTH_STORAGE_KEY, "1");
-        errEl.classList.add("hidden");
+        try { sessionStorage.setItem(AUTH_STORAGE_KEY, "1"); } catch (_) {}
+        if (errEl) errEl.classList.add("hidden");
         showDashboard();
       } else {
-        errEl.classList.remove("hidden");
-        document.getElementById("pinInput").select();
+        if (errEl) {
+          errEl.textContent = "Invalid PIN code. Please try again.";
+          errEl.classList.remove("hidden");
+        }
+        if (inputEl) {
+          inputEl.focus();
+          inputEl.select();
+        }
       }
+      return false;
     }
 
     function logoutAdmin() {
-      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
       showLogin();
     }
 
     async function loadSettings() {
-      const { data, error } = await sb.from("settings").select("*").eq("id", 1).single();
+      if (!sb) {
+        setDiag("Supabase SDK missing", true);
+        return;
+      }
+      const { data, error } = await sb.from("settings").select("*").eq("id", 1).maybeSingle();
       if (error) {
-        alert("Failed to load settings: " + error.message);
+        setDiag("Settings error: " + error.message, true);
         return;
       }
       if (data) {
@@ -250,28 +208,20 @@
     }
 
     async function saveSettings() {
+      if (!sb) return;
       const usdToEgp = parseFloat(document.getElementById("usdToEgpInput").value);
       const feePercent = parseFloat(document.getElementById("feePercentInput").value);
-
       if (isNaN(usdToEgp) || usdToEgp <= 0 || isNaN(feePercent) || feePercent < 0) {
         alert("Please enter valid exchange rate and fee values.");
         return;
       }
-
-      const { error } = await sb
-        .from("settings")
-        .upsert({
-          id: 1,
-          usd_to_egp: usdToEgp,
-          fee_percent: feePercent,
-          updated_at: new Date().toISOString()
-        });
-
+      const { error } = await sb.from("settings").upsert({
+        id: 1, usd_to_egp: usdToEgp, fee_percent: feePercent, updated_at: new Date().toISOString()
+      });
       if (error) {
         alert("Failed to save settings: " + error.message);
         return;
       }
-
       showToast("Settings saved successfully.");
     }
 
@@ -280,7 +230,6 @@
       const underReview = orders.filter((o) => o.status === "UNDER_REVIEW").length;
       const completedOrders = orders.filter((o) => o.status === "COMPLETED");
       const completedUsd = completedOrders.reduce((sum, o) => sum + (Number(o.amount_usd) || 0), 0);
-
       document.getElementById("statTotalOrders").textContent = String(total);
       document.getElementById("statUnderReview").textContent = String(underReview);
       document.getElementById("statCompleted").textContent = String(completedOrders.length);
@@ -300,41 +249,20 @@
 
     function applyOrderFilters() {
       const q = (document.getElementById("orderSearchInput")?.value || "").trim().toLowerCase();
-
       const filtered = allOrders.filter((order) => {
         const matchesStatus = activeStatusFilter === "ALL" || order.status === activeStatusFilter;
         if (!matchesStatus) return false;
         if (!q) return true;
-
-        const haystack = [
-          order.order_code,
-          order.target_details,
-          order.customer_comment,
-          order.confirmation_ref,
-          order.admin_note
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-
+        const haystack = [order.order_code, order.target_details, order.customer_comment, order.confirmation_ref, order.admin_note]
+          .filter(Boolean).join(" ").toLowerCase();
         return haystack.includes(q);
       });
-
       renderOrdersList(filtered);
     }
 
     async function copyTarget(targetText, btnId) {
       if (!targetText) return;
-      try {
-        await navigator.clipboard.writeText(targetText);
-      } catch (_) {
-        const ta = document.createElement("textarea");
-        ta.value = targetText;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-      }
+      try { await navigator.clipboard.writeText(targetText); } catch (_) {}
       const btn = document.getElementById(btnId);
       if (btn) {
         const prev = btn.textContent;
@@ -345,14 +273,11 @@
 
     function renderOrdersList(orders) {
       const container = document.getElementById("ordersContainer");
-      document.getElementById("ordersCount").textContent =
-        `Showing ${orders.length} of ${allOrders.length} orders`;
-
+      document.getElementById("ordersCount").textContent = `Showing ${orders.length} of ${allOrders.length} orders`;
       if (!orders.length) {
         container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-sm text-slate-400">No matching orders found.</div>`;
         return;
       }
-
       container.innerHTML = orders.map((order, idx) => {
         const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
         const copyBtnId = `copy-target-${idx}`;
@@ -372,7 +297,6 @@
                 <span class="text-xs text-slate-400">${order.created_at ? new Date(order.created_at).toLocaleString("en-US") : ""}</span>
               </div>
             </div>
-
             <div class="grid sm:grid-cols-3 gap-3 text-sm">
               <div><span class="text-slate-400">Amount:</span> <strong>${escapeHtml(order.amount_usd)} USD</strong></div>
               <div><span class="text-slate-400">Total Payable:</span> <strong class="text-emerald-400">${escapeHtml(order.total_payable)} ${escapeHtml(order.currency || "EGP")}</strong></div>
@@ -388,7 +312,6 @@
               </div>
               ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">Customer Note:</span> <span>${escapeHtml(order.customer_comment)}</span></div>` : ""}
             </div>
-
             <div class="flex flex-wrap items-center gap-3 text-sm">
               ${
                 order.payment_proof_url
@@ -396,7 +319,6 @@
                   : `<span class="text-xs text-amber-300">No payment proof uploaded yet</span>`
               }
             </div>
-
             <div class="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
               <select id="status-${escapeAttr(order.id)}" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
                 <option value="PENDING_PROOF" ${order.status === "PENDING_PROOF" ? "selected" : ""}>Pending Proof</option>
@@ -404,29 +326,14 @@
                 <option value="COMPLETED" ${order.status === "COMPLETED" ? "selected" : ""}>Completed (Issue QR)</option>
                 <option value="REJECTED" ${order.status === "REJECTED" ? "selected" : ""}>Rejected</option>
               </select>
-
-              <input
-                id="ref-${escapeAttr(order.id)}"
-                type="text"
-                value="${escapeAttr(order.confirmation_ref || "")}"
-                placeholder="Confirmation / Transaction Ref"
-                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-              />
-
-              <input
-                id="note-${escapeAttr(order.id)}"
-                type="text"
-                value="${escapeAttr(order.admin_note || "")}"
-                placeholder="Admin note (optional)"
-                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-              />
+              <input id="ref-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.confirmation_ref || "")}" placeholder="Confirmation / Transaction Ref"
+                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+              <input id="note-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.admin_note || "")}" placeholder="Admin note (optional)"
+                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
             </div>
-
             <div class="flex justify-end">
-              <button
-                onclick="updateOrder('${escapeAttr(order.id)}', '${escapeAttr(order.order_code)}')"
-                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-5 py-2 rounded-xl transition"
-              >
+              <button type="button" onclick="updateOrder('${escapeAttr(order.id)}', '${escapeAttr(order.order_code)}')"
+                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-5 py-2 rounded-xl transition">
                 Save Order Update
               </button>
             </div>
@@ -437,32 +344,35 @@
 
     async function loadOrders() {
       const container = document.getElementById("ordersContainer");
-      const { data, error } = await sb
-        .from("orders")
-        .select("*")
-        .order("created_at", { ascending: false });
-
+      if (!sb) {
+        setDiag("Supabase SDK missing", true);
+        container.innerHTML = `<p class="text-sm text-rose-400">Supabase SDK failed to load.</p>`;
+        return;
+      }
+      setDiag("Connecting to Supabase...");
+      const { data, error } = await sb.from("orders").select("*").order("created_at", { ascending: false });
       if (error) {
+        setDiag("Orders error: " + error.message, true);
         container.innerHTML = `<p class="text-sm text-rose-400">Failed to load orders: ${escapeHtml(error.message)}</p>`;
         return;
       }
-
+      setDiag("Connected (" + (data ? data.length : 0) + " orders)");
       allOrders = data || [];
       updateStats(allOrders);
       applyOrderFilters();
     }
 
     async function updateOrder(orderId, orderCode) {
+      if (!sb) return;
       const status = document.getElementById(`status-${orderId}`).value;
       const confirmation_ref = document.getElementById(`ref-${orderId}`).value.trim() || null;
       const admin_note = document.getElementById(`note-${orderId}`).value.trim() || null;
-
       if (status === "COMPLETED" || status === "REJECTED") {
-        const confirmed = confirm(
-          `Confirm changing order ${orderCode} status to "${status}"?`
-        );
-        if (!confirmed) return;
+        if (!confirm(`Confirm changing order ${orderCode} status to "${status}"?`)) return;
       }
-
-      const { error } = await sb
-        .
+      const { error } = await sb.from("orders").update({
+        status, confirmation_ref, admin_note, updated_at: new Date().toISOString()
+      }).eq("id", orderId);
+      if (error) {
+        alert("Failed to update order: " + error.message);
+  
