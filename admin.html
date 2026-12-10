@@ -9,6 +9,10 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
 
+  <!-- Toast Banner -->
+  <div id="adminToast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-emerald-500 text-slate-950 font-bold text-xs px-4 py-3 rounded-xl shadow-xl">
+  </div>
+
   <!-- PIN Login Screen -->
   <div id="loginScreen" class="min-h-screen flex items-center justify-center px-4">
     <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl">
@@ -180,6 +184,7 @@
 
     let allOrders = [];
     let activeStatusFilter = "ALL";
+    let toastTimer = null;
 
     const STATUS_BADGES = {
       PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/20 text-amber-300" },
@@ -187,6 +192,17 @@
       COMPLETED: { label: "Completed", cls: "bg-emerald-500/20 text-emerald-300" },
       REJECTED: { label: "Rejected", cls: "bg-rose-500/20 text-rose-300" }
     };
+
+    function showToast(message) {
+      const el = document.getElementById("adminToast");
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 2600);
+    }
 
     function showDashboard() {
       document.getElementById("loginScreen").classList.add("hidden");
@@ -256,7 +272,7 @@
         return;
       }
 
-      alert("Settings saved successfully.");
+      showToast("Settings saved successfully.");
     }
 
     function updateStats(orders) {
@@ -340,6 +356,7 @@
       container.innerHTML = orders.map((order, idx) => {
         const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
         const copyBtnId = `copy-target-${idx}`;
+        const receiptKey = order.order_code || order.id;
         return `
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -347,7 +364,13 @@
                 <span class="font-mono font-bold text-base text-white">${escapeHtml(order.order_code)}</span>
                 <span class="px-3 py-1 rounded-full text-xs font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
               </div>
-              <span class="text-xs text-slate-400">${order.created_at ? new Date(order.created_at).toLocaleString("en-US") : ""}</span>
+              <div class="flex items-center gap-3">
+                <a href="receipt.html?id=${encodeURIComponent(receiptKey)}" target="_blank"
+                  class="text-xs bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 px-3 py-1 rounded-lg font-bold">
+                  Open Receipt
+                </a>
+                <span class="text-xs text-slate-400">${order.created_at ? new Date(order.created_at).toLocaleString("en-US") : ""}</span>
+              </div>
             </div>
 
             <div class="grid sm:grid-cols-3 gap-3 text-sm">
@@ -401,7 +424,7 @@
 
             <div class="flex justify-end">
               <button
-                onclick="updateOrder('${escapeAttr(order.id)}')"
+                onclick="updateOrder('${escapeAttr(order.id)}', '${escapeAttr(order.order_code)}')"
                 class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-5 py-2 rounded-xl transition"
               >
                 Save Order Update
@@ -429,53 +452,17 @@
       applyOrderFilters();
     }
 
-    async function updateOrder(orderId) {
+    async function updateOrder(orderId, orderCode) {
       const status = document.getElementById(`status-${orderId}`).value;
       const confirmation_ref = document.getElementById(`ref-${orderId}`).value.trim() || null;
       const admin_note = document.getElementById(`note-${orderId}`).value.trim() || null;
 
-      const { error } = await sb
-        .from("orders")
-        .update({
-          status,
-          confirmation_ref,
-          admin_note,
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", orderId);
-
-      if (error) {
-        alert("Failed to update order: " + error.message);
-        return;
+      if (status === "COMPLETED" || status === "REJECTED") {
+        const confirmed = confirm(
+          `Confirm changing order ${orderCode} status to "${status}"?`
+        );
+        if (!confirmed) return;
       }
 
-      alert("Order updated successfully.");
-      loadOrders();
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function escapeAttr(str) {
-      return escapeHtml(str).replace(/'/g, "&#39;");
-    }
-
-    function loadAllData() {
-      loadSettings();
-      loadOrders();
-    }
-
-    if (sessionStorage.getItem(AUTH_STORAGE_KEY) === "1") {
-      showDashboard();
-    } else {
-      showLogin();
-    }
-  </script>
-</body>
-  </html>
-  
+      const { error } = await sb
+        .
