@@ -16,10 +16,11 @@
         <h1 class="text-2xl font-bold text-emerald-400">PayPulse</h1>
         <p class="text-sm text-slate-400">Create payment orders, upload transfer proof, and track status in real time</p>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-col items-end gap-1">
         <div id="liveRateBadge" class="bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-xl text-xs text-slate-300">
           Loading rate...
         </div>
+        <span id="rateUpdatedAt" class="text-[11px] text-slate-500">Updated: —</span>
       </div>
     </header>
 
@@ -88,16 +89,27 @@
 
       <div id="orderDetailsCard" class="hidden bg-slate-950 border border-slate-800 rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-          <div>
+          <div class="flex items-center gap-2 flex-wrap">
             <span class="text-xs text-slate-400">Order Code:</span>
-            <span id="dOrderCode" class="font-mono font-bold text-lg text-white ml-1"></span>
+            <span id="dOrderCode" class="font-mono font-bold text-lg text-white"></span>
+            <button id="copyCodeBtn" type="button" onclick="copyOrderCode()"
+              class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg transition">
+              Copy Code
+            </button>
           </div>
           <span id="dStatusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200"></span>
         </div>
 
         <div class="grid sm:grid-cols-2 gap-3 text-sm">
           <div><span class="text-slate-400">Amount (USD):</span> <strong id="dAmountUsd" class="text-white"></strong></div>
-          <div><span class="text-slate-400">Total Payable:</span> <strong id="dTotalPayable" class="text-emerald-400"></strong></div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-slate-400">Total Payable:</span>
+            <strong id="dTotalPayable" class="text-emerald-400"></strong>
+            <button id="copyTotalBtn" type="button" onclick="copyTotalPayable()"
+              class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-0.5 rounded-lg transition">
+              Copy
+            </button>
+          </div>
           <div><span class="text-slate-400">Applied Rate:</span> <strong id="dAppliedRate" class="text-white"></strong></div>
           <div class="sm:col-span-2"><span class="text-slate-400">Recipient Details:</span> <strong id="dTarget" class="text-white"></strong></div>
           <div id="dConfirmRefWrap" class="hidden sm:col-span-2">
@@ -136,7 +148,7 @@
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let currentSettings = { usd_to_egp: Math.max(...FALLBACK_RATES), fee_percent: DEFAULT_FEE_PERCENT };
+    let currentSettings = { usd_to_egp: Math.max(...FALLBACK_RATES), fee_percent: DEFAULT_FEE_PERCENT, updated_at: null };
     let activeOrder = null;
     let realtimeChannel = null;
 
@@ -146,6 +158,49 @@
       COMPLETED: { label: "Completed", cls: "bg-emerald-500/20 text-emerald-300" },
       REJECTED: { label: "Rejected", cls: "bg-rose-500/20 text-rose-300" }
     };
+
+    function formatUpdatedTime(isoString) {
+      if (!isoString) return "Updated: manual/fallback";
+      const d = new Date(isoString);
+      if (isNaN(d.getTime())) return "Updated: recently";
+      return "Updated: " + d.toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    async function copyTextWithFeedback(text, btnId, defaultLabel) {
+      if (!text) return;
+      const btn = document.getElementById(btnId);
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (_) {
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+      }
+      if (btn) {
+        btn.textContent = "Copied!";
+        setTimeout(() => {
+          btn.textContent = defaultLabel;
+        }, 1500);
+      }
+    }
+
+    function copyOrderCode() {
+      if (!activeOrder) return;
+      copyTextWithFeedback(activeOrder.order_code, "copyCodeBtn", "Copy Code");
+    }
+
+    function copyTotalPayable() {
+      if (!activeOrder) return;
+      copyTextWithFeedback(String(activeOrder.total_payable), "copyTotalBtn", "Copy");
+    }
 
     function switchTab(tab) {
       const isCreate = tab === "create";
@@ -163,11 +218,13 @@
 
     async function fetchHighestRate() {
       const candidates = [...FALLBACK_RATES];
+      let updatedAt = null;
 
       try {
         const res = await fetch("./rates.json", { cache: "no-store" });
         if (res.ok) {
           const json = await res.json();
+          if (json.updated_at) updatedAt = json.updated_at;
           if (Array.isArray(json.bank_rates)) {
             json.bank_rates.forEach((r) => {
               const n = Number(r);
@@ -185,10 +242,13 @@
           const apiJson = await apiRes.json();
           const egp = Number(apiJson?.rates?.EGP);
           if (!isNaN(egp) && egp > 0) candidates.push(egp);
+          if (!updatedAt && apiJson?.time_last_update_utc) {
+            updatedAt = apiJson.time_last_update_utc;
+          }
         }
       } catch (_) {}
 
-      return Math.max(...candidates);
+      return { highest: Math.max(...candidates), updatedAt };
     }
 
     async function loadSettings() {
@@ -200,239 +260,5 @@
         const parsedFee = Number(data.fee_percent);
         if (Number.isFinite(parsedFee)) feePct = parsedFee;
         const parsedDbRate = Number(data.usd_to_egp);
-        if (Number.isFinite(parsedDbRate) && parsedDbRate > 0) dbRate = parsedDbRate;
-      }
-
-      const highestExternalRate = await fetchHighestRate();
-      const highestRate = Math.max(highestExternalRate, dbRate);
-
-      currentSettings = {
-        usd_to_egp: Number(highestRate.toFixed(2)),
-        fee_percent: feePct
-      };
-
-      document.getElementById("liveRateBadge").textContent =
-        `Max: 1 USD = ${currentSettings.usd_to_egp} EGP`;
-      recalcPreview();
-    }
-
-    function recalcPreview() {
-      const usd = parseFloat(document.getElementById("amountUsd").value) || 0;
-      const rate = currentSettings.usd_to_egp;
-      const feePct = currentSettings.fee_percent;
-      const baseEgp = usd * rate;
-      const totalEgp = baseEgp + (baseEgp * feePct) / 100;
-
-      document.getElementById("calcRate").textContent = `${rate} EGP (Max)`;
-      document.getElementById("calcTotalEgp").textContent = `${totalEgp.toFixed(2)} EGP`;
-    }
-
-    function generateOrderCode() {
-      const rand = Math.floor(100000 + Math.random() * 900000);
-      return `PP-${rand}`;
-    }
-
-    async function createOrder() {
-      const usd = parseFloat(document.getElementById("amountUsd").value);
-      const target = document.getElementById("targetDetails").value.trim();
-      const comment = document.getElementById("customerComment").value.trim();
-
-      if (isNaN(usd) || usd <= 0) {
-        alert("Please enter a valid USD amount.");
-        return;
-      }
-      if (!target) {
-        alert("Please enter recipient details or target account.");
-        return;
-      }
-
-      const btn = document.getElementById("createOrderBtn");
-      btn.disabled = true;
-      btn.textContent = "Creating...";
-
-      const rate = currentSettings.usd_to_egp;
-      const feePct = currentSettings.fee_percent;
-      const totalPayable = Number(((usd * rate) * (1 + feePct / 100)).toFixed(2));
-      const orderCode = generateOrderCode();
-
-      const { data, error } = await sb
-        .from("orders")
-        .insert([{
-          order_code: orderCode,
-          amount_usd: usd,
-          applied_rate: rate,
-          fee_percent: feePct,
-          total_payable: totalPayable,
-          currency: "EGP",
-          target_details: target,
-          customer_comment: comment || null,
-          status: "PENDING_PROOF"
-        }])
-        .select()
-        .single();
-
-      btn.disabled = false;
-      btn.textContent = "Create Order & Get Tracking Code";
-
-      if (error) {
-        alert("Error creating order: " + error.message);
-        return;
-      }
-
-      document.getElementById("amountUsd").value = "";
-      document.getElementById("targetDetails").value = "";
-      document.getElementById("customerComment").value = "";
-      recalcPreview();
-
-      switchTab("track");
-      document.getElementById("trackCodeInput").value = data.order_code;
-      renderOrder(data);
-      subscribeToOrder(data.order_code);
-      alert(`Order created successfully! Your tracking code is: ${data.order_code}`);
-    }
-
-    async function fetchOrderByCode() {
-      const code = document.getElementById("trackCodeInput").value.trim().toUpperCase();
-      if (!code) {
-        alert("Please enter an order code.");
-        return;
-      }
-
-      const { data, error } = await sb
-        .from("orders")
-        .select("*")
-        .eq("order_code", code)
-        .single();
-
-      if (error || !data) {
-        alert("No order found with this code.");
-        return;
-      }
-
-      renderOrder(data);
-      subscribeToOrder(data.order_code);
-    }
-
-    function renderOrder(order) {
-      activeOrder = order;
-      document.getElementById("orderDetailsCard").classList.remove("hidden");
-      document.getElementById("dOrderCode").textContent = order.order_code;
-      document.getElementById("dAmountUsd").textContent = `${order.amount_usd} USD`;
-      document.getElementById("dTotalPayable").textContent = `${order.total_payable} ${order.currency}`;
-      document.getElementById("dAppliedRate").textContent = `${order.applied_rate} EGP`;
-      document.getElementById("dTarget").textContent = order.target_details;
-
-      const st = STATUS_MAP[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
-      const badge = document.getElementById("dStatusBadge");
-      badge.textContent = st.label;
-      badge.className = `px-3 py-1 rounded-full text-xs font-bold ${st.cls}`;
-
-      const refWrap = document.getElementById("dConfirmRefWrap");
-      if (order.confirmation_ref) {
-        document.getElementById("dConfirmRef").textContent = order.confirmation_ref;
-        refWrap.classList.remove("hidden");
-      } else {
-        refWrap.classList.add("hidden");
-      }
-
-      const proofMsg = document.getElementById("proofStatusMsg");
-      if (order.payment_proof_url) {
-        proofMsg.innerHTML = `Payment proof already uploaded — <a href="${order.payment_proof_url}" target="_blank" class="underline text-sky-400">View Image</a>`;
-      } else {
-        proofMsg.textContent = "No payment proof image uploaded yet.";
-      }
-
-      const qrBox = document.getElementById("qrReceiptBox");
-      if (order.status === "COMPLETED") {
-        qrBox.classList.remove("hidden");
-        const container = document.getElementById("qrcodeContainer");
-        container.innerHTML = "";
-        const payload = JSON.stringify({
-          app: "PayPulse",
-          order_code: order.order_code,
-          amount_usd: order.amount_usd,
-          total_payable: `${order.total_payable} ${order.currency}`,
-          ref: order.confirmation_ref || "VERIFIED",
-          status: order.status
-        });
-        new QRCode(container, { text: payload, width: 150, height: 150 });
-        document.getElementById("qrSummaryText").textContent =
-          `Verified receipt for order ${order.order_code} (${order.total_payable} ${order.currency})`;
-      } else {
-        qrBox.classList.add("hidden");
-      }
-    }
-
-    async function uploadProof() {
-      if (!activeOrder) return;
-      const fileInput = document.getElementById("proofFile");
-      const file = fileInput.files[0];
-      if (!file) {
-        alert("Please select a payment proof image first.");
-        return;
-      }
-
-      const btn = document.getElementById("uploadProofBtn");
-      btn.disabled = true;
-      btn.textContent = "Uploading...";
-
-      const ext = file.name.split(".").pop() || "png";
-      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext}`;
-
-      const { error: uploadError } = await sb.storage
-        .from(BUCKET_NAME)
-        .upload(filePath, file, { upsert: true });
-
-      if (uploadError) {
-        btn.disabled = false;
-        btn.textContent = "Upload Proof & Submit for Review";
-        alert("Failed to upload image: " + uploadError.message);
-        return;
-      }
-
-      const { data: publicUrlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(filePath);
-      const proofUrl = publicUrlData.publicUrl;
-
-      const { data: updated, error: updateError } = await sb
-        .from("orders")
-        .update({
-          payment_proof_url: proofUrl,
-          status: "UNDER_REVIEW",
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", activeOrder.id)
-        .select()
-        .single();
-
-      btn.disabled = false;
-      btn.textContent = "Upload Proof & Submit for Review";
-
-      if (updateError) {
-        alert("Image uploaded, but failed to update order status: " + updateError.message);
-        return;
-      }
-
-      const receiptKey = updated?.order_code || updated?.id || activeOrder.order_code || activeOrder.id;
-      window.location.href = `receipt.html?id=${encodeURIComponent(receiptKey)}`;
-    }
-
-    function subscribeToOrder(orderCode) {
-      if (realtimeChannel) {
-        sb.removeChannel(realtimeChannel);
-      }
-      realtimeChannel = sb
-        .channel(`order-${orderCode}`)
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "orders", filter: `order_code=eq.${orderCode}` },
-          (payload) => {
-            renderOrder(payload.new);
-          }
-        )
-        .subscribe();
-    }
-
-    loadSettings();
-  </script>
-</body>
-</html>
+        if (Number.isFinite(parsed
+    
