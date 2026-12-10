@@ -58,7 +58,7 @@
       <!-- Calculation Box -->
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
         <div class="flex justify-between">
-          <span class="text-slate-400">Current Exchange Rate:</span>
+          <span class="text-slate-400">Highest Exchange Rate:</span>
           <span id="calcRate" class="font-semibold text-white">—</span>
         </div>
         <div class="flex justify-between border-t border-slate-800 pt-2 text-base">
@@ -132,10 +132,11 @@
     const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
     const BUCKET_NAME = "payment-proofs";
     const DEFAULT_FEE_PERCENT = 5;
+    const FALLBACK_RATES = [50.5, 51.0, 50.85];
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let currentSettings = { usd_to_egp: 50, fee_percent: DEFAULT_FEE_PERCENT };
+    let currentSettings = { usd_to_egp: Math.max(...FALLBACK_RATES), fee_percent: DEFAULT_FEE_PERCENT };
     let activeOrder = null;
     let realtimeChannel = null;
 
@@ -160,17 +161,58 @@
         : "py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:bg-slate-800";
     }
 
+    async function fetchHighestRate() {
+      const candidates = [...FALLBACK_RATES];
+
+      try {
+        const res = await fetch("./rates.json", { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json.bank_rates)) {
+            json.bank_rates.forEach((r) => {
+              const n = Number(r);
+              if (!isNaN(n) && n > 0) candidates.push(n);
+            });
+          }
+          const single = Number(json.usd_egp || json.rate);
+          if (!isNaN(single) && single > 0) candidates.push(single);
+        }
+      } catch (_) {}
+
+      try {
+        const apiRes = await fetch("https://open.er-api.com/v6/latest/USD");
+        if (apiRes.ok) {
+          const apiJson = await apiRes.json();
+          const egp = Number(apiJson?.rates?.EGP);
+          if (!isNaN(egp) && egp > 0) candidates.push(egp);
+        }
+      } catch (_) {}
+
+      return Math.max(...candidates);
+    }
+
     async function loadSettings() {
+      let feePct = DEFAULT_FEE_PERCENT;
+      let dbRate = 0;
+
       const { data, error } = await sb.from("settings").select("*").eq("id", 1).single();
       if (!error && data) {
         const parsedFee = Number(data.fee_percent);
-        currentSettings = {
-          usd_to_egp: Number(data.usd_to_egp) || 50,
-          fee_percent: Number.isFinite(parsedFee) ? parsedFee : DEFAULT_FEE_PERCENT
-        };
+        if (Number.isFinite(parsedFee)) feePct = parsedFee;
+        const parsedDbRate = Number(data.usd_to_egp);
+        if (Number.isFinite(parsedDbRate) && parsedDbRate > 0) dbRate = parsedDbRate;
       }
+
+      const highestExternalRate = await fetchHighestRate();
+      const highestRate = Math.max(highestExternalRate, dbRate);
+
+      currentSettings = {
+        usd_to_egp: Number(highestRate.toFixed(2)),
+        fee_percent: feePct
+      };
+
       document.getElementById("liveRateBadge").textContent =
-        `1 USD = ${currentSettings.usd_to_egp} EGP`;
+        `Max: 1 USD = ${currentSettings.usd_to_egp} EGP`;
       recalcPreview();
     }
 
@@ -181,7 +223,7 @@
       const baseEgp = usd * rate;
       const totalEgp = baseEgp + (baseEgp * feePct) / 100;
 
-      document.getElementById("calcRate").textContent = `${rate} EGP`;
+      document.getElementById("calcRate").textContent = `${rate} EGP (Max)`;
       document.getElementById("calcTotalEgp").textContent = `${totalEgp.toFixed(2)} EGP`;
     }
 
@@ -370,7 +412,8 @@
         return;
       }
 
-      renderOrder(updated);
+      const receiptKey = updated?.order_code || updated?.id || activeOrder.order_code || activeOrder.id;
+      window.location.href = `receipt.html?id=${encodeURIComponent(receiptKey)}`;
     }
 
     function subscribeToOrder(orderCode) {
