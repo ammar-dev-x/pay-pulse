@@ -3,28 +3,55 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayPulse — Admin Dashboard</title>
+  <title>PayPulse — Admin Control Center</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
 
   <!-- PIN Login Screen -->
-  <div id="loginScreen" class="min-h-screen flex items-center justify-center px-4">
-    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl">
-      <div class="text-center space-y-1">
-        <h1 class="text-2xl font-bold text-emerald-400">PayPulse Admin</h1>
-        <p class="text-xs text-slate-400">Enter your PIN code to access the admin dashboard</p>
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center px-4 py-10 bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.12),_transparent_55%)]">
+    <div class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-3xl p-7 space-y-6 shadow-2xl backdrop-blur">
+      <div class="text-center space-y-2">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+          <span>PayPulse Security</span>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">Admin Control Center</h1>
+        <p class="text-xs text-slate-400">Enter your access PIN to manage orders, rates, and fees</p>
       </div>
 
-      <form id="pinForm" onsubmit="handlePinLogin(event)" class="space-y-4">
-        <div>
-          <label for="pinInput" class="block text-sm text-slate-300 mb-1.5">PIN Code</label>
-          <input id="pinInput" type="password" autocomplete="current-password" placeholder="••••••••••••••••••••••••" required
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-sm tracking-wider text-white focus:outline-none focus:border-emerald-400" />
+      <form id="pinForm" onsubmit="return handlePinLogin(event)" class="space-y-4">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="pinInput" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Access PIN</label>
+            <button id="togglePinBtn" type="button" onclick="togglePinVisibility()"
+              class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition">
+              <span id="pinToggleLabel">Show Password</span>
+            </button>
+          </div>
+
+          <div class="relative flex items-center">
+            <input id="pinInput" type="password" autocomplete="off" placeholder="Enter your PIN code" required
+              class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-4 py-3.5 pr-12 text-sm font-mono tracking-wider text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-400 transition" />
+            <button type="button" onclick="togglePinVisibility()" aria-label="Toggle PIN visibility"
+              class="absolute right-3 text-slate-400 hover:text-emerald-400 p-1.5 rounded-lg transition">
+              <svg id="eyeOpenIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <svg id="eyeClosedIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <p id="pinError" class="hidden text-xs text-rose-400 text-center font-medium">Invalid PIN code. Please try again.</p>
-        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition">
+
+        <p id="pinError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2 text-center font-medium">
+          Invalid PIN code. Please try again.
+        </p>
+
+        <button type="submit"
+          class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold py-3.5 rounded-2xl transition shadow-lg shadow-emerald-500/15">
           Unlock Dashboard
         </button>
       </form>
@@ -33,38 +60,50 @@
 
   <!-- Protected Admin Dashboard -->
   <div id="adminDashboard" class="hidden max-w-6xl mx-auto px-4 py-8 space-y-8">
-    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-      <div>
-        <h1 class="text-2xl font-bold text-emerald-400">PayPulse Admin</h1>
-        <p class="text-sm text-slate-400">Manage exchange rates, fees, payment proofs, and order confirmations</p>
+    <!-- Top Bar -->
+    <header class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2.5">
+          <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h1 class="text-2xl font-extrabold text-white">PayPulse Admin</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-400">Exchange rates, fee controls, proof verification, and order status updates</p>
       </div>
       <div class="flex items-center gap-2.5">
-        <button onclick="loadAllData()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl">
+        <button type="button" onclick="loadAllData()"
+          class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700 transition">
           Refresh Data
         </button>
-        <button onclick="logoutAdmin()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold px-4 py-2.5 rounded-xl">
-          Lock / Logout
+        <button type="button" onclick="logoutAdmin()"
+          class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold px-4 py-2.5 rounded-xl transition">
+          Lock Session
         </button>
       </div>
     </header>
 
     <!-- Settings Card -->
-    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-      <h2 class="text-lg font-bold text-white">Pricing &amp; Fee Settings</h2>
+    <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">Pricing &amp; Fee Settings</h2>
+          <p class="text-xs text-slate-400">Configure base USD to EGP conversion rate and service fee</p>
+        </div>
+      </div>
+
       <div class="grid sm:grid-cols-3 gap-4">
         <div>
-          <label class="block text-sm text-slate-300 mb-1">USD to EGP Rate</label>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">USD to EGP Rate</label>
           <input id="usdToEgpInput" type="number" step="0.01" min="0.01"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+            class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
         </div>
         <div>
-          <label class="block text-sm text-slate-300 mb-1">Fee Percentage (%)</label>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">Fee Percentage (%)</label>
           <input id="feePercentInput" type="number" step="0.01" min="0"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+            class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
         </div>
         <div class="flex items-end">
-          <button onclick="saveSettings()"
-            class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-5 rounded-xl transition">
+          <button type="button" onclick="saveSettings()"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 px-5 rounded-2xl transition">
             Save Settings
           </button>
         </div>
@@ -73,7 +112,13 @@
 
     <!-- Orders List -->
     <section class="space-y-4">
-      <h2 class="text-lg font-bold text-white">Incoming Orders</h2>
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white">Incoming Orders</h2>
+          <p class="text-xs text-slate-400">Review uploaded proofs, attach references, and update statuses</p>
+        </div>
+      </div>
+
       <div id="ordersContainer" class="space-y-4">
         <p class="text-sm text-slate-400">Loading orders...</p>
       </div>
@@ -86,14 +131,28 @@
     const ADMIN_PIN = "k9#mP2$vL7@xQ4!nZ8&wR5*";
     const AUTH_STORAGE_KEY = "paypulse_admin_unlocked";
 
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
     const STATUS_BADGES = {
-      PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/20 text-amber-300" },
-      UNDER_REVIEW: { label: "Under Review", cls: "bg-sky-500/20 text-sky-300" },
-      COMPLETED: { label: "Completed", cls: "bg-emerald-500/20 text-emerald-300" },
-      REJECTED: { label: "Rejected", cls: "bg-rose-500/20 text-rose-300" }
+      PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/15 text-amber-300 border border-amber-500/30" },
+      UNDER_REVIEW: { label: "Under Review", cls: "bg-sky-500/15 text-sky-300 border border-sky-500/30" },
+      COMPLETED: { label: "Completed", cls: "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" },
+      REJECTED: { label: "Rejected", cls: "bg-rose-500/15 text-rose-300 border border-rose-500/30" }
     };
+
+    function togglePinVisibility() {
+      const input = document.getElementById("pinInput");
+      const label = document.getElementById("pinToggleLabel");
+      const eyeOpen = document.getElementById("eyeOpenIcon");
+      const eyeClosed = document.getElementById("eyeClosedIcon");
+      if (!input) return;
+
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      if (label) label.textContent = isHidden ? "Hide Password" : "Show Password";
+      if (eyeOpen) eyeOpen.classList.toggle("hidden", isHidden);
+      if (eyeClosed) eyeClosed.classList.toggle("hidden", !isHidden);
+    }
 
     function showDashboard() {
       document.getElementById("loginScreen").classList.add("hidden");
@@ -104,31 +163,50 @@
     function showLogin() {
       document.getElementById("adminDashboard").classList.add("hidden");
       document.getElementById("loginScreen").classList.remove("hidden");
-      document.getElementById("pinInput").value = "";
+      const input = document.getElementById("pinInput");
+      if (input) {
+        input.value = "";
+        input.type = "password";
+      }
+      const label = document.getElementById("pinToggleLabel");
+      if (label) label.textContent = "Show Password";
+      const eyeOpen = document.getElementById("eyeOpenIcon");
+      const eyeClosed = document.getElementById("eyeClosedIcon");
+      if (eyeOpen) eyeOpen.classList.remove("hidden");
+      if (eyeClosed) eyeClosed.classList.add("hidden");
       document.getElementById("pinError").classList.add("hidden");
     }
 
     function handlePinLogin(event) {
-      event.preventDefault();
-      const enteredPin = document.getElementById("pinInput").value.trim();
+      if (event) event.preventDefault();
+      const inputEl = document.getElementById("pinInput");
       const errEl = document.getElementById("pinError");
+      const enteredPin = (inputEl ? inputEl.value : "").trim();
 
       if (enteredPin === ADMIN_PIN) {
-        sessionStorage.setItem(AUTH_STORAGE_KEY, "1");
-        errEl.classList.add("hidden");
+        try { sessionStorage.setItem(AUTH_STORAGE_KEY, "1"); } catch (_) {}
+        if (errEl) errEl.classList.add("hidden");
         showDashboard();
       } else {
-        errEl.classList.remove("hidden");
-        document.getElementById("pinInput").select();
+        if (errEl) {
+          errEl.textContent = "Invalid PIN code. Please try again.";
+          errEl.classList.remove("hidden");
+        }
+        if (inputEl) {
+          inputEl.value = "";
+          inputEl.focus();
+        }
       }
+      return false;
     }
 
     function logoutAdmin() {
-      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
       showLogin();
     }
 
     async function loadSettings() {
+      if (!sb) return;
       const { data, error } = await sb
         .from("settings")
         .select("*")
@@ -142,6 +220,7 @@
     }
 
     async function saveSettings() {
+      if (!sb) return;
       const usdToEgp = parseFloat(document.getElementById("usdToEgpInput").value);
       const feePercent = parseFloat(document.getElementById("feePercentInput").value);
 
@@ -168,6 +247,11 @@
 
     async function loadOrders() {
       const container = document.getElementById("ordersContainer");
+      if (!sb) {
+        container.innerHTML = `<p class="text-sm text-rose-400">Database connection failed.</p>`;
+        return;
+      }
+
       const { data, error } = await sb
         .from("orders")
         .select("*")
@@ -179,40 +263,40 @@
       }
 
       if (!data || data.length === 0) {
-        container.innerHTML = `<p class="text-sm text-slate-400">No orders yet.</p>`;
+        container.innerHTML = `<div class="bg-slate-900/70 border border-slate-800 rounded-3xl p-6 text-sm text-slate-400">No orders yet.</div>`;
         return;
       }
 
       container.innerHTML = data.map((order) => {
-        const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
+        const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200 border border-slate-700" };
         return `
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
               <div class="flex items-center gap-3">
-                <span class="font-mono font-bold text-base text-white">${escapeHtml(order.order_code)}</span>
+                <span class="font-mono font-bold text-base text-white bg-slate-950 border border-slate-800 px-3 py-1 rounded-xl">${escapeHtml(order.order_code)}</span>
                 <span class="px-3 py-1 rounded-full text-xs font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
               </div>
               <span class="text-xs text-slate-400">${new Date(order.created_at).toLocaleString("en-US")}</span>
             </div>
 
-            <div class="grid sm:grid-cols-3 gap-3 text-sm">
-              <div><span class="text-slate-400">Amount:</span> <strong>${escapeHtml(order.amount_usd)} USD</strong></div>
+            <div class="grid sm:grid-cols-3 gap-3 text-sm bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4">
+              <div><span class="text-slate-400">Amount:</span> <strong class="text-white">${escapeHtml(order.amount_usd)} USD</strong></div>
               <div><span class="text-slate-400">Total Payable:</span> <strong class="text-emerald-400">${escapeHtml(order.total_payable)} ${escapeHtml(order.currency || "EGP")}</strong></div>
-              <div><span class="text-slate-400">Applied Rate:</span> <strong>${escapeHtml(order.applied_rate)} EGP</strong></div>
-              <div class="sm:col-span-3"><span class="text-slate-400">Recipient Details:</span> <strong>${escapeHtml(order.target_details)}</strong></div>
-              ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">Customer Note:</span> <span>${escapeHtml(order.customer_comment)}</span></div>` : ""}
+              <div><span class="text-slate-400">Applied Rate:</span> <strong class="text-white">${escapeHtml(order.applied_rate)} EGP</strong></div>
+              <div class="sm:col-span-3"><span class="text-slate-400">Recipient Details:</span> <strong class="text-white">${escapeHtml(order.target_details)}</strong></div>
+              ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">Customer Note:</span> <span class="text-slate-200">${escapeHtml(order.customer_comment)}</span></div>` : ""}
             </div>
 
             <div class="flex flex-wrap items-center gap-3 text-sm">
               ${
                 order.payment_proof_url
-                  ? `<a href="${escapeAttr(order.payment_proof_url)}" target="_blank" class="bg-sky-500/20 text-sky-300 border border-sky-500/30 px-3.5 py-1.5 rounded-xl text-xs font-bold hover:bg-sky-500/30">View Payment Proof</a>`
-                  : `<span class="text-xs text-amber-300">No payment proof uploaded yet</span>`
+                  ? `<a href="${escapeAttr(order.payment_proof_url)}" target="_blank" class="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-sky-500/25 transition">View Payment Proof</a>`
+                  : `<span class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">No payment proof uploaded yet</span>`
               }
             </div>
 
-            <div class="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
-              <select id="status-${escapeAttr(order.id)}" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+            <div class="grid sm:grid-cols-3 gap-3 pt-3 border-t border-slate-800">
+              <select id="status-${escapeAttr(order.id)}" class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
                 <option value="PENDING_PROOF" ${order.status === "PENDING_PROOF" ? "selected" : ""}>Pending Proof</option>
                 <option value="UNDER_REVIEW" ${order.status === "UNDER_REVIEW" ? "selected" : ""}>Under Review</option>
                 <option value="COMPLETED" ${order.status === "COMPLETED" ? "selected" : ""}>Completed (Issue QR)</option>
@@ -220,15 +304,15 @@
               </select>
 
               <input id="ref-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.confirmation_ref || "")}" placeholder="Confirmation / Transaction Ref"
-                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+                class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
 
               <input id="note-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.admin_note || "")}" placeholder="Admin note (optional)"
-                class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+                class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
             </div>
 
             <div class="flex justify-end">
-              <button onclick="updateOrder('${escapeAttr(order.id)}')"
-                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm px-5 py-2 rounded-xl transition">
+              <button type="button" onclick="updateOrder('${escapeAttr(order.id)}')"
+                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-2.5 rounded-2xl transition">
                 Save Order Update
               </button>
             </div>
@@ -238,6 +322,7 @@
     }
 
     async function updateOrder(orderId) {
+      if (!sb) return;
       const status = document.getElementById(`status-${orderId}`).value;
       const confirmation_ref = document.getElementById(`ref-${orderId}`).value.trim() || null;
       const admin_note = document.getElementById(`note-${orderId}`).value.trim() || null;
@@ -277,9 +362,13 @@
       loadOrders();
     }
 
-    if (sessionStorage.getItem(AUTH_STORAGE_KEY) === "1") {
-      showDashboard();
-    } else {
+    try {
+      if (sessionStorage.getItem(AUTH_STORAGE_KEY) === "1") {
+        showDashboard();
+      } else {
+        showLogin();
+      }
+    } catch (_) {
       showLogin();
     }
   </script>
