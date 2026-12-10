@@ -259,12 +259,17 @@
       padding: 13px;
       border: none;
       border-radius: 12px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
       cursor: pointer;
       background: linear-gradient(90deg, var(--primary), var(--secondary));
       color: #ffffff;
       box-shadow: 0 8px 18px rgba(79, 70, 229, 0.22);
+    }
+
+    .btn.secondary {
+      background: linear-gradient(90deg, #059669, #10b981);
+      box-shadow: 0 8px 18px rgba(5, 150, 105, 0.22);
     }
 
     @media print {
@@ -304,19 +309,139 @@
 
         <div class="amount-box">
           <div class="amount-label">Transaction Amount</div>
-          <div class="amount-value" id="amountDisplay">400.00 USD</div>
+          <div class="amount-value" id="amountDisplay">0.00 USD</div>
         </div>
 
         <div class="details">
           <div class="row">
             <span class="label">Order ID</span>
-            <span class="val mono" id="orderId">PP-725498</span>
+            <span class="val mono" id="orderId">—</span>
           </div>
           <div class="row">
             <span class="label">Reference Number</span>
-            <span class="val mono" id="refNumber">REF-725498</span>
+            <span class="val mono" id="refNumber">—</span>
           </div>
           <div class="row">
             <span class="label">Applied Exchange Rate</span>
-            <span
-              
+            <span class="val mono" id="rateDisplay">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Total Payable</span>
+            <span class="val mono" id="totalDisplay">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Recipient Details</span>
+            <span class="val" id="targetDisplay">—</span>
+          </div>
+        </div>
+
+        <div class="qr-section">
+          <div id="qrcode"></div>
+          <p class="qr-hint">Scan QR code to verify order details</p>
+        </div>
+
+        <p class="footer-note">
+          Keep your Order ID for real-time status tracking on PayPulse.
+        </p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn" onclick="window.print()">Print / Save PDF</button>
+      <button type="button" class="btn secondary" onclick="shareReceiptWhatsApp()">Share via WhatsApp</button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function applyStatusBadge(status) {
+      const badge = document.getElementById("statusBadge");
+      badge.className = "badge";
+      if (status === "COMPLETED") {
+        badge.classList.add("completed");
+        badge.textContent = "Completed";
+      } else if (status === "REJECTED" || status === "CANCELLED") {
+        badge.classList.add("cancelled");
+        badge.textContent = status === "REJECTED" ? "Rejected" : "Cancelled";
+      } else if (status === "UNDER_REVIEW") {
+        badge.classList.add("pending");
+        badge.textContent = "Under Review";
+      } else {
+        badge.classList.add("pending");
+        badge.textContent = "Pending Proof";
+      }
+    }
+
+    function renderReceiptData(order) {
+      document.getElementById("amountDisplay").textContent = `${Number(order.amount_usd || 0).toFixed(2)} USD`;
+      document.getElementById("orderId").textContent = order.order_code || order.id || "—";
+      document.getElementById("refNumber").textContent = order.confirmation_ref || `REF-${order.order_code || ""}`;
+      document.getElementById("rateDisplay").textContent = order.applied_rate ? `${order.applied_rate} EGP` : "—";
+      document.getElementById("totalDisplay").textContent = `${order.total_payable || 0} ${order.currency || "EGP"}`;
+      document.getElementById("targetDisplay").textContent = order.target_details || "—";
+      applyStatusBadge(order.status);
+
+      const qrEl = document.getElementById("qrcode");
+      qrEl.innerHTML = "";
+      const payload = JSON.stringify({
+        app: "PayPulse",
+        order_code: order.order_code,
+        amount_usd: order.amount_usd,
+        total_payable: `${order.total_payable} ${order.currency || "EGP"}`,
+        status: order.status
+      });
+      new QRCode(qrEl, { text: payload, width: 132, height: 132 });
+    }
+
+    async function loadReceipt() {
+      const params = new URLSearchParams(window.location.search);
+      const rawId = (params.get("id") || params.get("code") || "").trim();
+      if (!rawId) return;
+
+      const upperId = rawId.toUpperCase();
+      let { data, error } = await sb
+        .from("orders")
+        .select("*")
+        .eq("order_code", upperId)
+        .maybeSingle();
+
+      if (!data && !error) {
+        const byId = await sb
+          .from("orders")
+          .select("*")
+          .eq("id", rawId)
+          .maybeSingle();
+        data = byId.data;
+      }
+
+      if (data) {
+        renderReceiptData(data);
+      } else {
+        document.getElementById("orderId").textContent = upperId;
+      }
+    }
+
+    function shareReceiptWhatsApp() {
+      const orderId = document.getElementById("orderId").textContent.trim();
+      const amount = document.getElementById("amountDisplay").textContent.trim();
+      const total = document.getElementById("totalDisplay").textContent.trim();
+      const status = document.getElementById("statusBadge").textContent.trim();
+
+      const text =
+        `PayPulse Transaction Receipt\n` +
+        `Order ID: ${orderId}\n` +
+        `Amount: ${amount}\n` +
+        `Total Payable: ${total}\n` +
+        `Status: ${status}\n` +
+        `Receipt Link: ${window.location.href}`;
+
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    }
+
+    loadReceipt();
+  </script>
+</body>
+</html>
