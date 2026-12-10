@@ -67,6 +67,26 @@
       </div>
     </header>
 
+    <!-- Quick Stats Bar -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Total Orders</p>
+        <p id="statTotalOrders" class="text-xl font-extrabold text-white mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Under Review</p>
+        <p id="statUnderReview" class="text-xl font-extrabold text-sky-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Completed Orders</p>
+        <p id="statCompleted" class="text-xl font-extrabold text-emerald-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Completed Volume</p>
+        <p id="statCompletedUsd" class="text-xl font-extrabold text-amber-300 mt-1">0 USD</p>
+      </div>
+    </section>
+
     <!-- Settings Card -->
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
       <h2 class="text-lg font-bold text-white">Pricing &amp; Fee Settings</h2>
@@ -104,10 +124,45 @@
 
     <!-- Orders List -->
     <section class="space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-bold text-white">Incoming Orders</h2>
         <span id="ordersCount" class="text-xs text-slate-400"></span>
       </div>
+
+      <!-- Search & Status Filter Controls -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <input
+          id="orderSearchInput"
+          type="text"
+          oninput="applyOrderFilters()"
+          placeholder="Search by order code, recipient details, or note..."
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
+        />
+
+        <div id="statusFilterButtons" class="flex flex-wrap gap-2">
+          <button type="button" data-filter="ALL" onclick="setStatusFilter('ALL')"
+            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">
+            All
+          </button>
+          <button type="button" data-filter="PENDING_PROOF" onclick="setStatusFilter('PENDING_PROOF')"
+            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
+            Pending Proof
+          </button>
+          <button type="button" data-filter="UNDER_REVIEW" onclick="setStatusFilter('UNDER_REVIEW')"
+            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
+            Under Review
+          </button>
+          <button type="button" data-filter="COMPLETED" onclick="setStatusFilter('COMPLETED')"
+            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
+            Completed
+          </button>
+          <button type="button" data-filter="REJECTED" onclick="setStatusFilter('REJECTED')"
+            class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
+            Rejected
+          </button>
+        </div>
+      </div>
+
       <div id="ordersContainer" class="space-y-4">
         <p class="text-sm text-slate-400">Loading orders...</p>
       </div>
@@ -122,6 +177,9 @@
     const AUTH_STORAGE_KEY = "paypulse_admin_unlocked";
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let allOrders = [];
+    let activeStatusFilter = "ALL";
 
     const STATUS_BADGES = {
       PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/20 text-amber-300" },
@@ -201,28 +259,87 @@
       alert("Settings saved successfully.");
     }
 
-    async function loadOrders() {
-      const container = document.getElementById("ordersContainer");
-      const { data, error } = await sb
-        .from("orders")
-        .select("*")
-        .order("created_at", { ascending: false });
+    function updateStats(orders) {
+      const total = orders.length;
+      const underReview = orders.filter((o) => o.status === "UNDER_REVIEW").length;
+      const completedOrders = orders.filter((o) => o.status === "COMPLETED");
+      const completedUsd = completedOrders.reduce((sum, o) => sum + (Number(o.amount_usd) || 0), 0);
 
-      if (error) {
-        container.innerHTML = `<p class="text-sm text-rose-400">Failed to load orders: ${escapeHtml(error.message)}</p>`;
-        return;
+      document.getElementById("statTotalOrders").textContent = String(total);
+      document.getElementById("statUnderReview").textContent = String(underReview);
+      document.getElementById("statCompleted").textContent = String(completedOrders.length);
+      document.getElementById("statCompletedUsd").textContent = `${completedUsd.toFixed(2)} USD`;
+    }
+
+    function setStatusFilter(filter) {
+      activeStatusFilter = filter;
+      document.querySelectorAll(".filter-btn").forEach((btn) => {
+        const isSelected = btn.getAttribute("data-filter") === filter;
+        btn.className = isSelected
+          ? "filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950"
+          : "filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700";
+      });
+      applyOrderFilters();
+    }
+
+    function applyOrderFilters() {
+      const q = (document.getElementById("orderSearchInput")?.value || "").trim().toLowerCase();
+
+      const filtered = allOrders.filter((order) => {
+        const matchesStatus = activeStatusFilter === "ALL" || order.status === activeStatusFilter;
+        if (!matchesStatus) return false;
+        if (!q) return true;
+
+        const haystack = [
+          order.order_code,
+          order.target_details,
+          order.customer_comment,
+          order.confirmation_ref,
+          order.admin_note
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        return haystack.includes(q);
+      });
+
+      renderOrdersList(filtered);
+    }
+
+    async function copyTarget(targetText, btnId) {
+      if (!targetText) return;
+      try {
+        await navigator.clipboard.writeText(targetText);
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = targetText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
       }
+      const btn = document.getElementById(btnId);
+      if (btn) {
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = prev; }, 1400);
+      }
+    }
 
-      const orders = data || [];
-      document.getElementById("ordersCount").textContent = `Total Orders: ${orders.length}`;
+    function renderOrdersList(orders) {
+      const container = document.getElementById("ordersContainer");
+      document.getElementById("ordersCount").textContent =
+        `Showing ${orders.length} of ${allOrders.length} orders`;
 
       if (!orders.length) {
-        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-sm text-slate-400">No orders yet.</div>`;
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-sm text-slate-400">No matching orders found.</div>`;
         return;
       }
 
-      container.innerHTML = orders.map((order) => {
+      container.innerHTML = orders.map((order, idx) => {
         const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
+        const copyBtnId = `copy-target-${idx}`;
         return `
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -237,7 +354,15 @@
               <div><span class="text-slate-400">Amount:</span> <strong>${escapeHtml(order.amount_usd)} USD</strong></div>
               <div><span class="text-slate-400">Total Payable:</span> <strong class="text-emerald-400">${escapeHtml(order.total_payable)} ${escapeHtml(order.currency || "EGP")}</strong></div>
               <div><span class="text-slate-400">Applied Rate:</span> <strong>${escapeHtml(order.applied_rate)} EGP</strong></div>
-              <div class="sm:col-span-3"><span class="text-slate-400">Recipient Details:</span> <strong>${escapeHtml(order.target_details)}</strong></div>
+              <div class="sm:col-span-3 flex flex-wrap items-center gap-2">
+                <span class="text-slate-400">Recipient Details:</span>
+                <strong>${escapeHtml(order.target_details)}</strong>
+                <button id="${copyBtnId}" type="button"
+                  onclick="copyTarget(${JSON.stringify(String(order.target_details || ""))}, '${copyBtnId}')"
+                  class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-0.5 rounded-lg">
+                  Copy Target
+                </button>
+              </div>
               ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">Customer Note:</span> <span>${escapeHtml(order.customer_comment)}</span></div>` : ""}
             </div>
 
@@ -285,6 +410,23 @@
           </div>
         `;
       }).join("");
+    }
+
+    async function loadOrders() {
+      const container = document.getElementById("ordersContainer");
+      const { data, error } = await sb
+        .from("orders")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        container.innerHTML = `<p class="text-sm text-rose-400">Failed to load orders: ${escapeHtml(error.message)}</p>`;
+        return;
+      }
+
+      allOrders = data || [];
+      updateStats(allOrders);
+      applyOrderFilters();
     }
 
     async function updateOrder(orderId) {
@@ -335,4 +477,5 @@
     }
   </script>
 </body>
-</html>
+  </html>
+  
