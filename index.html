@@ -97,7 +97,13 @@
               Copy Code
             </button>
           </div>
-          <span id="dStatusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200"></span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="openReceiptBtn" type="button" onclick="openFullReceipt()"
+              class="text-xs bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 px-3 py-1 rounded-lg font-bold transition">
+              Open Full Receipt
+            </button>
+            <span id="dStatusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200"></span>
+          </div>
         </div>
 
         <div class="grid sm:grid-cols-2 gap-3 text-sm">
@@ -202,6 +208,13 @@
       copyTextWithFeedback(String(activeOrder.total_payable), "copyTotalBtn", "Copy");
     }
 
+    function openFullReceipt() {
+      if (!activeOrder) return;
+      const key = activeOrder.order_code || activeOrder.id;
+      if (!key) return;
+      window.location.href = `receipt.html?id=${encodeURIComponent(key)}`;
+    }
+
     function switchTab(tab) {
       const isCreate = tab === "create";
       document.getElementById("createSection").classList.toggle("hidden", !isCreate);
@@ -260,5 +273,196 @@
         const parsedFee = Number(data.fee_percent);
         if (Number.isFinite(parsedFee)) feePct = parsedFee;
         const parsedDbRate = Number(data.usd_to_egp);
-        if (Number.isFinite(parsed
-    
+        if (Number.isFinite(parsedDbRate) && parsedDbRate > 0) dbRate = parsedDbRate;
+      }
+
+      const { highest: highestExternalRate, updatedAt } = await fetchHighestRate();
+      const highestRate = Math.max(highestExternalRate, dbRate);
+
+      currentSettings = {
+        usd_to_egp: Number(highestRate.toFixed(2)),
+        fee_percent: feePct,
+        updated_at: updatedAt
+      };
+
+      document.getElementById("liveRateBadge").textContent =
+        `Max: 1 USD = ${currentSettings.usd_to_egp} EGP`;
+      document.getElementById("rateUpdatedAt").textContent =
+        formatUpdatedTime(currentSettings.updated_at);
+      recalcPreview();
+    }
+
+    function recalcPreview() {
+      const usd = parseFloat(document.getElementById("amountUsd").value) || 0;
+      const rate = currentSettings.usd_to_egp;
+      const feePct = currentSettings.fee_percent;
+      const baseEgp = usd * rate;
+      const totalEgp = baseEgp + (baseEgp * feePct) / 100;
+
+      document.getElementById("calcRate").textContent = `${rate} EGP (Max)`;
+      document.getElementById("calcTotalEgp").textContent = `${totalEgp.toFixed(2)} EGP`;
+    }
+
+    function generateOrderCode() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      return `PP-${rand}`;
+    }
+
+    async function createOrder() {
+      const usd = parseFloat(document.getElementById("amountUsd").value);
+      const target = document.getElementById("targetDetails").value.trim();
+      const comment = document.getElementById("customerComment").value.trim();
+
+      if (isNaN(usd) || usd <= 0) {
+        alert("Please enter a valid USD amount.");
+        return;
+      }
+      if (!target) {
+        alert("Please enter recipient details or target account.");
+        return;
+      }
+
+      const btn = document.getElementById("createOrderBtn");
+      btn.disabled = true;
+      btn.textContent = "Creating...";
+
+      const rate = currentSettings.usd_to_egp;
+      const feePct = currentSettings.fee_percent;
+      const totalPayable = Number(((usd * rate) * (1 + feePct / 100)).toFixed(2));
+      const orderCode = generateOrderCode();
+
+      const { data, error } = await sb
+        .from("orders")
+        .insert([{
+          order_code: orderCode,
+          amount_usd: usd,
+          applied_rate: rate,
+          fee_percent: feePct,
+          total_payable: totalPayable,
+          currency: "EGP",
+          target_details: target,
+          customer_comment: comment || null,
+          status: "PENDING_PROOF"
+        }])
+        .select()
+        .single();
+
+      btn.disabled = false;
+      btn.textContent = "Create Order & Get Tracking Code";
+
+      if (error) {
+        alert("Error creating order: " + error.message);
+        return;
+      }
+
+      document.getElementById("amountUsd").value = "";
+      document.getElementById("targetDetails").value = "";
+      document.getElementById("customerComment").value = "";
+      recalcPreview();
+
+      switchTab("track");
+      document.getElementById("trackCodeInput").value = data.order_code;
+      renderOrder(data);
+      subscribeToOrder(data.order_code);
+      alert(`Order created successfully! Your tracking code is: ${data.order_code}`);
+    }
+
+    async function fetchOrderByCode(presetCode = null, silentIfMissing = false) {
+      const raw = presetCode !== null ? presetCode : document.getElementById("trackCodeInput").value;
+      const code = String(raw || "").trim().toUpperCase();
+      if (!code) {
+        if (!silentIfMissing) alert("Please enter an order code.");
+        return;
+      }
+
+      const { data, error } = await sb
+        .from("orders")
+        .select("*")
+        .eq("order_code", code)
+        .single();
+
+      if (error || !data) {
+        if (!silentIfMissing) alert("No order found with this code.");
+        return;
+      }
+
+      switchTab("track");
+      document.getElementById("trackCodeInput").value = data.order_code;
+      renderOrder(data);
+      subscribeToOrder(data.order_code);
+    }
+
+    function renderOrder(order) {
+      activeOrder = order;
+      document.getElementById("orderDetailsCard").classList.remove("hidden");
+      document.getElementById("dOrderCode").textContent = order.order_code;
+      document.getElementById("dAmountUsd").textContent = `${order.amount_usd} USD`;
+      document.getElementById("dTotalPayable").textContent = `${order.total_payable} ${order.currency}`;
+      document.getElementById("dAppliedRate").textContent = `${order.applied_rate} EGP`;
+      document.getElementById("dTarget").textContent = order.target_details;
+
+      const st = STATUS_MAP[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
+      const badge = document.getElementById("dStatusBadge");
+      badge.textContent = st.label;
+      badge.className = `px-3 py-1 rounded-full text-xs font-bold ${st.cls}`;
+
+      const refWrap = document.getElementById("dConfirmRefWrap");
+      if (order.confirmation_ref) {
+        document.getElementById("dConfirmRef").textContent = order.confirmation_ref;
+        refWrap.classList.remove("hidden");
+      } else {
+        refWrap.classList.add("hidden");
+      }
+
+      const proofMsg = document.getElementById("proofStatusMsg");
+      if (order.payment_proof_url) {
+        proofMsg.innerHTML = `Payment proof already uploaded — <a href="${order.payment_proof_url}" target="_blank" class="underline text-sky-400">View Image</a>`;
+      } else {
+        proofMsg.textContent = "No payment proof image uploaded yet.";
+      }
+
+      const qrBox = document.getElementById("qrReceiptBox");
+      if (order.status === "COMPLETED") {
+        qrBox.classList.remove("hidden");
+        const container = document.getElementById("qrcodeContainer");
+        container.innerHTML = "";
+        const payload = JSON.stringify({
+          app: "PayPulse",
+          order_code: order.order_code,
+          amount_usd: order.amount_usd,
+          total_payable: `${order.total_payable} ${order.currency}`,
+          ref: order.confirmation_ref || "VERIFIED",
+          status: order.status
+        });
+        new QRCode(container, { text: payload, width: 150, height: 150 });
+        document.getElementById("qrSummaryText").textContent =
+          `Verified receipt for order ${order.order_code} (${order.total_payable} ${order.currency})`;
+      } else {
+        qrBox.classList.add("hidden");
+      }
+    }
+
+    async function uploadProof() {
+      if (!activeOrder) return;
+      const fileInput = document.getElementById("proofFile");
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("Please select a payment proof image first.");
+        return;
+      }
+
+      const btn = document.getElementById("uploadProofBtn");
+      btn.disabled = true;
+      btn.textContent = "Uploading...";
+
+      const ext = file.name.split(".").pop() || "png";
+      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await sb.storage
+        .from(BUCKET_NAME)
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) {
+        btn.disabled = false;
+        btn.textContent = "Upload Proof & Submit for Review";
+        alert("Fai
