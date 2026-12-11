@@ -264,20 +264,22 @@
 
     async function loadSettings() {
       if (!sb) return;
-      const { data, error } = await sb
-        .from("settings")
-        .select("*")
-        .eq("id", 1)
-        .single();
+      try {
+        const { data, error } = await sb
+          .from("settings")
+          .select("*")
+          .eq("id", 1)
+          .maybeSingle();
 
-      if (!error && data) {
-        currentSettingsRow = data;
-        document.getElementById("usdToEgpInput").value = data.usd_to_egp ?? 50;
-        document.getElementById("feePercentInput").value = data.fee_percent ?? 0;
-        document.getElementById("rotationIntervalInput").value = data.rotation_interval_minutes ?? 60;
-        populateOverrideSelect(data.manual_override_account_id || "");
-      }
-      await loadLiveActiveAccountPreview();
+        if (!error && data) {
+          currentSettingsRow = data;
+          document.getElementById("usdToEgpInput").value = data.usd_to_egp ?? 50;
+          document.getElementById("feePercentInput").value = data.fee_percent ?? 0;
+          document.getElementById("rotationIntervalInput").value = data.rotation_interval_minutes ?? 60;
+          populateOverrideSelect(data.manual_override_account_id || "");
+        }
+      } catch (_) {}
+      loadLiveActiveAccountPreview();
     }
 
     function populateOverrideSelect(selectedId) {
@@ -294,16 +296,20 @@
     async function loadLiveActiveAccountPreview() {
       const banner = document.getElementById("liveActiveAccountBanner");
       if (!sb || !banner) return;
+      try {
+        const { data, error } = await sb.rpc("get_current_payment_account");
+        const acc = Array.isArray(data) ? data[0] : data;
 
-      const { data, error } = await sb.rpc("get_current_payment_account");
-      const acc = Array.isArray(data) ? data[0] : data;
+        if (error || !acc) {
+          banner.textContent = "Active channel: None available";
+          return;
+        }
 
-      if (error || !acc) {
-        banner.textContent = "Active channel: None available";
-        return;
+        const mode = acc.is_manual_override ? "MANUAL PIN" : `AUTO (${acc.interval_minutes}m)`;
+        banner.textContent = `Active [${mode}]: ${acc.label} • ${acc.account_number}`;
+      } catch (_) {
+        banner.textContent = "Active channel: Unavailable";
       }
-
-      const mode = acc.is_manual_override ? "MANUAL PIN" : `AUTO (${acc.interval_minutes}m)`; banner.textContent = `Active [${mode}]: ${acc.label} •${acc.account_number}`;
     }
 
     async function saveSettings() {
@@ -333,63 +339,269 @@
         alert("Failed to save settings: " + error.message);
       } else {
         alert("Settings & rotation saved!");
-        await loadSettings();
+        loadSettings();
       }
     }
 
     async function loadPaymentAccounts() {
       const listEl = document.getElementById("accountsList");
-      if (!sb) return;
+      if (!sb || !listEl) return;
 
-      const { data, error } = await sb
-        .from("payment_accounts")
-        .select("*")
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true });
+      try {
+        const { data, error } = await sb
+          .from("payment_accounts")
+          .select("*")
+          .order("sort_order", { ascending: true });
 
-      if (error) {
-        listEl.innerHTML = `<p class="text-sm text-rose-400">Failed to load accounts: ${escapeHtml(error.message)}</p>`;
-        return;
-      }
+        if (error) {
+          listEl.innerHTML = `<p class="text-sm text-rose-400">Failed to load accounts: ${escapeHtml(error.message)}</p>`;
+          return;
+        }
 
-      paymentAccounts = data || [];
-      populateOverrideSelect(currentSettingsRow?.manual_override_account_id || "");
+        paymentAccounts = data || [];
+        populateOverrideSelect(currentSettingsRow?.manual_override_account_id || "");
 
-      if (paymentAccounts.length === 0) {
-        listEl.innerHTML = `<div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400">No payment accounts added yet.</div>`;
-        return;
-      }
+        if (paymentAccounts.length === 0) {
+          listEl.innerHTML = `<div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400">No payment accounts added yet.</div>`;
+          return;
+        }
 
-      listEl.innerHTML = paymentAccounts.map((acc) => {
-        const activeCls = acc.is_active
-          ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-          : "bg-slate-800 text-slate-400 border border-slate-700";
-        return `
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
-            <div class="space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-bold text-sm text-white">${escapeHtml(acc.label)}</span>
-                <span class="text-[11px] uppercase px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 font-semibold">${escapeHtml(acc.method_type)}</span>
-                <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold ${activeCls}">${acc.is_active ? "Active" : "Paused"}</span>
-                <span class="text-[11px] text-slate-500 font-mono">Order #${escapeHtml(acc.sort_order)}</span>
+        listEl.innerHTML = paymentAccounts.map((acc) => {
+          const activeCls = acc.is_active
+            ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+            : "bg-slate-800 text-slate-400 border border-slate-700";
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-sm text-white">${escapeHtml(acc.label)}</span>
+                  <span class="text-[11px] uppercase px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 font-semibold">${escapeHtml(acc.method_type)}</span>
+                  <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold ${activeCls}">${acc.is_active ? "Active" : "Paused"}</span>
+                  <span class="text-[11px] text-slate-500 font-mono">Order #${escapeHtml(acc.sort_order)}</span>
+                </div>
+                <div class="font-mono text-xs text-emerald-300">${escapeHtml(acc.account_number)}</div>
+                ${acc.instructions ? `<div class="text-xs text-slate-400">${escapeHtml(acc.instructions)}</div>` : ""}
               </div>
-              <div class="font-mono text-xs text-emerald-300">${escapeHtml(acc.account_number)}</div>${acc.instructions ? `<div class="text-xs text-slate-400">${escapeHtml(acc.instructions)}</div>` : ""}
-            </div>
 
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="toggleAccountStatus('${escapeAttr(acc.id)}',${!acc.is_active})"
-                class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold px-3.5 py-2 rounded-xl border border-slate-700 transition">
-                ${acc.is_active ? "Pause" : "Activate"}
-              </button>
-              <button type="button" onclick="deletePaymentAccount('${escapeAttr(acc.id)}')"
-                class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold px-3.5 py-2 rounded-xl transition">
-                Delete
-              </button>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleAccountStatus('${escapeAttr(acc.id)}', ${!acc.is_active})"
+                  class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold px-3.5 py-2 rounded-xl border border-slate-700 transition">
+                  ${acc.is_active ? "Pause" : "Activate"}
+                </button>
+                <button type="button" onclick="deletePaymentAccount('${escapeAttr(acc.id)}')"
+                  class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold px-3.5 py-2 rounded-xl transition">
+                  Delete
+                </button>
+              </div>
             </div>
-          </div>
-        `;
-      }).join("");
+          `;
+        }).join("");
+      } catch (err) {
+        listEl.innerHTML = `<p class="text-sm text-rose-400">Error: ${escapeHtml(err.message)}</p>`;
+      }
     }
 
     async function addPaymentAccount(event) {
-      if (event) event.preventDefau
+      if (event) event.preventDefault();
+      if (!sb) return false;
+
+      const label = document.getElementById("accLabelInput").value.trim();
+      const method_type = document.getElementById("accTypeInput").value;
+      const account_number = document.getElementById("accNumberInput").value.trim();
+      const sort_order = parseInt(document.getElementById("accOrderInput").value, 10) || 1;
+      const instructions = document.getElementById("accInstructionsInput").value.trim() || null;
+
+      if (!label || !account_number) {
+        alert("Please enter both account label and number.");
+        return false;
+      }
+
+      const { error } = await sb
+        .from("payment_accounts")
+        .insert([{
+          label,
+          method_type,
+          account_number,
+          sort_order,
+          instructions,
+          is_active: true
+        }]);
+
+      if (error) {
+        alert("Failed to add account: " + error.message);
+      } else {
+        document.getElementById("accLabelInput").value = "";
+        document.getElementById("accNumberInput").value = "";
+        document.getElementById("accInstructionsInput").value = "";
+        loadPaymentAccounts();
+        loadLiveActiveAccountPreview();
+      }
+      return false;
+    }
+
+    async function toggleAccountStatus(accountId, nextActive) {
+      if (!sb) return;
+      const { error } = await sb
+        .from("payment_accounts")
+        .update({ is_active: nextActive })
+        .eq("id", accountId);
+
+      if (error) {
+        alert("Failed to update account status: " + error.message);
+      } else {
+        loadPaymentAccounts();
+        loadLiveActiveAccountPreview();
+      }
+    }
+
+    async function deletePaymentAccount(accountId) {
+      if (!sb) return;
+      if (!confirm("Are you sure you want to delete this payment account?")) return;
+
+      const { error } = await sb
+        .from("payment_accounts")
+        .delete()
+        .eq("id", accountId);
+
+      if (error) {
+        alert("Failed to delete account: " + error.message);
+      } else {
+        loadPaymentAccounts();
+        loadLiveActiveAccountPreview();
+      }
+    }
+
+    async function loadOrders() {
+      const container = document.getElementById("ordersContainer");
+      if (!sb || !container) return;
+
+      try {
+        const { data, error } = await sb
+          .from("orders")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          container.innerHTML = `<p class="text-sm text-rose-400">Failed to load orders: ${escapeHtml(error.message)}</p>`;
+          return;
+        }
+
+        if (!data || data.length === 0) {
+          container.innerHTML = `<div class="bg-slate-900/70 border border-slate-800 rounded-3xl p-6 text-sm text-slate-400">No orders yet.</div>`;
+          return;
+        }
+
+        container.innerHTML = data.map((order) => {
+          const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200 border border-slate-700" };
+          const assignedAccText = [order.payment_account_label, order.payment_account_number].filter(Boolean).join(" — ");
+
+          return `
+            <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-lg">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
+                <div class="flex items-center gap-3">
+                  <span class="font-mono font-bold text-base text-white bg-slate-950 border border-slate-800 px-3 py-1 rounded-xl">${escapeHtml(order.order_code)}</span>
+                  <span class="px-3 py-1 rounded-full text-xs font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
+                </div>
+                <span class="text-xs text-slate-400">${new Date(order.created_at).toLocaleString("en-US")}</span>
+              </div>
+
+              <div class="grid sm:grid-cols-3 gap-3 text-sm bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4">
+                <div><span class="text-slate-400">Amount:</span> <strong class="text-white">${escapeHtml(order.amount_usd)} USD</strong></div>
+                <div><span class="text-slate-400">Total Payable:</span> <strong class="text-emerald-400">${escapeHtml(order.total_payable)} ${escapeHtml(order.currency || "EGP")}</strong></div>
+                <div><span class="text-slate-400">Applied Rate:</span> <strong class="text-white">${escapeHtml(order.applied_rate)} EGP</strong></div>
+                <div class="sm:col-span-3"><span class="text-slate-400">Recipient Details:</span> <strong class="text-white">${escapeHtml(order.target_details)}</strong></div>
+                ${assignedAccText ? `<div class="sm:col-span-3"><span class="text-slate-400">Assigned Account:</span> <strong class="text-emerald-300 font-mono">${escapeHtml(assignedAccText)}</strong></div>` : ""}
+                ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">Customer Note:</span> <span class="text-slate-200">${escapeHtml(order.customer_comment)}</span></div>` : ""}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3 text-sm">
+                ${
+                  order.payment_proof_url
+                    ? `<a href="${escapeAttr(order.payment_proof_url)}" target="_blank" class="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-sky-500/25 transition">View Payment Proof</a>`
+                    : `<span class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">No payment proof uploaded yet</span>`
+                }
+              </div>
+
+              <div class="grid sm:grid-cols-3 gap-3 pt-3 border-t border-slate-800">
+                <select id="status-${escapeAttr(order.id)}" class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
+                  <option value="PENDING_PROOF" ${order.status === "PENDING_PROOF" ? "selected" : ""}>Pending Proof</option>
+                  <option value="UNDER_REVIEW" ${order.status === "UNDER_REVIEW" ? "selected" : ""}>Under Review</option>
+                  <option value="COMPLETED" ${order.status === "COMPLETED" ? "selected" : ""}>Completed (Issue QR)</option>
+                  <option value="REJECTED" ${order.status === "REJECTED" ? "selected" : ""}>Rejected</option>
+                </select>
+
+                <input id="ref-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.confirmation_ref || "")}" placeholder="Confirmation / Transaction Ref"
+                  class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+
+                <input id="note-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.admin_note || "")}" placeholder="Admin note (optional)"
+                  class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+              </div>
+
+              <div class="flex justify-end">
+                <button type="button" onclick="updateOrder('${escapeAttr(order.id)}')"
+                  class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-2.5 rounded-2xl transition">
+                  Save Order Update
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        container.innerHTML = `<p class="text-sm text-rose-400">Error: ${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    async function updateOrder(orderId) {
+      if (!sb) return;
+      const status = document.getElementById(`status-${orderId}`).value;
+      const confirmation_ref = document.getElementById(`ref-${orderId}`).value.trim() || null;
+      const admin_note = document.getElementById(`note-${orderId}`).value.trim() || null;
+
+      const { error } = await sb
+        .from("orders")
+        .update({
+          status,
+          confirmation_ref,
+          admin_note,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", orderId);
+
+      if (error) {
+        alert("Failed to update order: " + error.message);
+      } else {
+        alert("Order updated!");
+        loadOrders();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    function loadAllData() {
+      loadPaymentAccounts();
+      loadSettings();
+      loadOrders();
+    }
+
+    try {
+      if (sessionStorage.getItem(AUTH_STORAGE_KEY) === "1") {
+        showDashboard();
+      } else {
+        showLogin();
+      }
+    } catch (_) {
+      showLogin();
+    }
+  </script>
+</body>
+</html>
