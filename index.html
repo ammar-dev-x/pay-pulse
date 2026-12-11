@@ -3,387 +3,393 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayPulse — Payment & Order Tracking Portal</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>PayPulse — Transfer, Gaming Top-Up & Subscriptions</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-</head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <div class="max-w-3xl mx-auto px-4 py-8 space-y-8">
-    <!-- Header -->
-    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-      <div>
-        <h1 class="text-2xl font-bold text-emerald-400">PayPulse</h1>
-        <p class="text-sm text-slate-400">Create payment orders, upload transfer proof, and track status in real time</p>
-      </div>
-      <div id="liveRateBadge" class="bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl text-xs text-slate-300">
-        Loading rate...
-      </div>
-    </header>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: #111827;
+      --card-2: #182234;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #22c55e;
+      --accent-2: #16a34a;
+      --border: rgba(255, 255, 255, 0.1);
+    }
 
-    <!-- Tabs -->
-    <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1.5 rounded-2xl border border-slate-800">
-      <button id="tabCreate" type="button" onclick="switchTab('create')" class="py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">
-        Create Order
-      </button>
-      <button id="tabTrack" type="button" onclick="switchTab('track')" class="py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:bg-slate-800">
-        Track Order / QR Receipt
-      </button>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #132038, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 14px 48px;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .rate-badge {
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 540px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .extra-fields {
+      display: none;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 12px 2px;
+      margin-bottom: 12px;
+    }
+
+    .preview-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    .account-box {
+      background: var(--card-2);
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    .btn {
+      width: 100%;
+      background: var(--accent);
+      color: #052e16;
+      border: none;
+      border-radius: 11px;
+      padding: 12px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .btn:hover { background: var(--accent-2); color: #fff; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      min-height: 20px;
+    }
+
+    .support-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .support-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .support-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .debug-box {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.8rem;
+      word-break: break-word;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">PayPulse</div>
+      <div id="liveRateBadge" class="rate-badge">Loading rate...</div>
     </div>
 
-    <!-- Create Order Section -->
-    <section id="createSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-      <h2 class="text-lg font-bold text-white">Order Details</h2>
+    <div id="rateDebugBox" class="debug-box"></div>
 
-      <!-- Active Rotation Payment Account Box -->
-      <div id="activeAccountBox" class="bg-slate-950 border border-emerald-500/30 rounded-xl p-4 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Send Payment To (Active Channel)</span>
-          <span id="activeAccountTypeBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">
-            Loading...
-          </span>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+    <div class="card">
+      <div class="card-title">Create Payment / Top-Up Order</div>
+
+      <form id="orderForm">
+        <div class="grid-2">
           <div>
-            <div id="activeAccountLabel" class="text-sm font-bold text-white">Fetching active payment account...</div>
-            <div id="activeAccountNumber" class="font-mono text-base font-extrabold text-emerald-300 mt-0.5">—</div>
+            <label for="categorySelect">Category</label>
+            <select id="categorySelect">
+              <option value="CURRENCY_TRANSFER">Currency Transfer (USD / EGP)</option>
+              <option value="GAMING_TOPUP">Gaming Top-Up (ID / Codes)</option>
+              <option value="DIGITAL_SUB">Digital Subscription (Netflix / etc.)</option>
+            </select>
           </div>
-          <button id="copyAccountBtn" type="button" onclick="copyActiveAccountNumber()"
-            class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
-            Copy Number
-          </button>
-        </div>
-        <p id="activeAccountInstructions" class="text-xs text-slate-400"></p>
-      </div>
-
-      <div>
-        <label class="block text-sm text-slate-300 mb-1">Amount in USD</label>
-        <input id="amountUsd" type="number" min="1" step="0.01" placeholder="e.g. 100"
-          oninput="recalcPreview()" onchange="recalcPreview()" onkeyup="recalcPreview()"
-          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-      </div>
-
-      <div>
-        <label class="block text-sm text-slate-300 mb-1">Recipient Details / Target Account</label>
-        <input id="targetDetails" type="text" placeholder="e.g. PayPal / InstaPay / Wallet / Account number"
-          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-      </div>
-
-      <div>
-        <label class="block text-sm text-slate-300 mb-1">Additional Notes (Optional)</label>
-        <textarea id="customerComment" rows="2" placeholder="Any extra notes for your order..."
-          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400"></textarea>
-      </div>
-
-      <!-- Calculation Box -->
-      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
-        <div class="flex justify-between">
-          <span class="text-slate-400">Highest Exchange Rate:</span>
-          <span id="calcRate" class="font-semibold text-white">—</span>
-        </div>
-        <div class="flex justify-between border-t border-slate-800 pt-2 text-base">
-          <span class="text-slate-200 font-bold">Total Payable (EGP):</span>
-          <span id="calcTotalEgp" class="font-extrabold text-emerald-400">0.00 EGP</span>
-        </div>
-      </div>
-
-      <button id="createOrderBtn" type="button" onclick="createOrder()"
-        class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl transition">
-        Create Order &amp; Get Tracking Code
-      </button>
-    </section>
-
-    <!-- Track Order Section -->
-    <section id="trackSection" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-      <h2 class="text-lg font-bold text-white">Track Order Status &amp; Upload Payment Proof</h2>
-
-      <div class="flex gap-2">
-        <input id="trackCodeInput" type="text" placeholder="Enter order code e.g. PP-123456"
-          class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white uppercase focus:outline-none focus:border-emerald-400" />
-        <button type="button" onclick="fetchOrderByCode()"
-          class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl">
-          Search
-        </button>
-      </div>
-
-      <div id="orderDetailsCard" class="hidden bg-slate-950 border border-slate-800 rounded-2xl p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <div>
-            <span class="text-xs text-slate-400">Order Code:</span>
-            <span id="dOrderCode" class="font-mono font-bold text-lg text-white ml-1"></span>
-          </div>
-          <span id="dStatusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200"></span>
-        </div>
-
-        <div class="grid sm:grid-cols-2 gap-3 text-sm">
-          <div><span class="text-slate-400">Amount (USD):</span> <strong id="dAmountUsd" class="text-white"></strong></div>
-          <div><span class="text-slate-400">Total Payable:</span> <strong id="dTotalPayable" class="text-emerald-400"></strong></div>
-          <div><span class="text-slate-400">Applied Rate:</span> <strong id="dAppliedRate" class="text-white"></strong></div>
-          <div id="dPaymentAccountWrap" class="hidden">
-            <span class="text-slate-400">Assigned Account:</span>
-            <strong id="dPaymentAccount" class="text-emerald-300"></strong>
-          </div>
-          <div class="sm:col-span-2"><span class="text-slate-400">Recipient Details:</span> <strong id="dTarget" class="text-white"></strong></div>
-          <div id="dConfirmRefWrap" class="hidden sm:col-span-2">
-            <span class="text-slate-400">Confirmation Ref:</span> <strong id="dConfirmRef" class="text-emerald-300"></strong>
+            <label for="direction">Direction / Payment Mode</label>
+            <select id="direction">
+              <option value="USD_TO_EGP">USD to EGP</option>
+              <option value="EGP_TO_USD">EGP to USD</option>
+            </select>
           </div>
         </div>
 
-        <!-- Upload Proof -->
-        <div class="border-t border-slate-800 pt-4 space-y-3">
-          <label class="block text-sm font-semibold text-slate-200">Upload Payment Proof Image</label>
-          <input id="proofFile" type="file" accept="image/*"
-            class="block w-full text-sm text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700" />
-          <button id="uploadProofBtn" type="button" onclick="uploadProof()"
-            class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm px-5 py-2.5 rounded-xl">
-            Upload Proof &amp; Submit for Review
-          </button>
-          <p id="proofStatusMsg" class="text-xs text-slate-400"></p>
+        <div id="gamingFields" class="extra-fields">
+          <div class="grid-2">
+            <div>
+              <label for="gameName">Game / Platform</label>
+              <select id="gameName">
+                <option value="PUBG Mobile (UC)">PUBG Mobile (UC)</option>
+                <option value="Free Fire (Diamonds)">Free Fire (Diamonds)</option>
+                <option value="PlayStation / Xbox / Steam">PlayStation / Xbox / Steam</option>
+                <option value="Google Play / Apple / Roblox">Google Play / Apple / Roblox</option>
+                <option value="Other Game">Other Game</option>
+              </select>
+            </div>
+            <div>
+              <label for="playerId">Player ID / Account Region</label>
+              <input id="playerId" type="text" placeholder="e.g. 5123456789 or US Region" />
+            </div>
+          </div>
         </div>
 
-        <!-- QR Receipt when COMPLETED -->
-        <div id="qrReceiptBox" class="hidden border-t border-slate-800 pt-4 text-center space-y-3">
-          <p class="text-sm font-bold text-emerald-400">Order Confirmed — QR Receipt Ready</p>
-          <div id="qrcodeContainer" class="flex justify-center bg-white p-3 rounded-xl w-fit mx-auto"></div>
-          <p id="qrSummaryText" class="text-xs text-slate-400"></p>
+        <div id="subFields" class="extra-fields">
+          <div class="grid-2">
+            <div>
+              <label for="subService">Service & Plan</label>
+              <input id="subService" type="text" placeholder="e.g. Netflix 1 Month / Extra Member" />
+            </div>
+            <div>
+              <label for="subOption">Method / Region</label>
+              <input id="subOption" type="text" placeholder="e.g. Gift Card / New Account / Region" />
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
 
-    <!-- Technical Support Section -->
-    <section id="supportContactsSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div class="grid-2">
+          <div>
+            <label for="amountInput">Amount</label>
+            <input id="amountInput" type="number" step="0.01" min="1" value="100" required />
+          </div>
+          <div>
+            <label for="senderName">Full Name</label>
+            <input id="senderName" type="text" placeholder="Your name" required />
+          </div>
+        </div>
+
         <div>
-          <h2 class="text-lg font-bold text-white">Technical Support</h2>
-          <p class="text-xs text-slate-400">Need help with your order or top-up? Reach our support lines directly</p>
+          <label for="referenceCode">Transfer / Reference Number</label>
+          <input id="referenceCode" type="text" placeholder="Ref / Transaction ID" required />
         </div>
-        <span class="text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
-          Live Support
-        </span>
-      </div>
 
-      <div id="supportContactsGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <p class="text-xs text-slate-400">Loading support contacts...</p>
+        <div class="preview-box" id="calcPreview">
+          Calculating...
+        </div>
+
+        <div class="account-box" id="activeAccountBox">
+          Fetching active payment account...
+        </div>
+
+        <button type="submit" class="btn" id="submitBtn">Submit Order</button>
+        <div class="status-msg" id="formStatus"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Technical Support</div>
+      <div id="supportContactsList" class="support-list">
+        <div class="muted">Loading support contacts...</div>
       </div>
-    </section>
+    </div>
   </div>
 
   <script>
     const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
-    const BUCKET_NAME = "payment-proofs";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt3ZmRmYnRpeHB5d2FvZW1nZG1zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQwMDY0OTYsImV4cCI6MjA3OTU4MjQ5Nn0.rU_3u-jT2t1k4sJ6u8w9x0y1z2A3B4C5D6E7F8G9H0I";
+
+    const sb = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const FALLBACK_RATES = [50, 56];
     const DEFAULT_FEE_PERCENT = 5;
-    const FALLBACK_RATES = [50.5, 51.0, 50.85];
 
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let currentSettings = {
+      usd_to_egp: 56,
+      fee_percent: DEFAULT_FEE_PERCENT
+    };
 
-    let currentSettings = { usd_to_egp: Math.max(...FALLBACK_RATES), fee_percent: DEFAULT_FEE_PERCENT };
     let activePaymentAccount = null;
-    let activeOrder = null;
-    let realtimeChannel = null;
 
-    const STATUS_MAP = {
-      PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/20 text-amber-300" },
-      UNDER_REVIEW: { label: "Under Review", cls: "bg-sky-500/20 text-sky-300" },
-      COMPLETED: { label: "Completed", cls: "bg-emerald-500/20 text-emerald-300" },
-      REJECTED: { label: "Rejected", cls: "bg-rose-500/20 text-rose-300" }
-    };
-
-    const METHOD_LABELS = {
-      wallet: "Mobile Wallet",
-      bank: "Bank / InstaPay",
-      card: "Card"
-    };
-
-    const SUPPORT_CONTACTS_KEY = "support_contacts";
-    const FALLBACK_SUPPORT_CONTACTS = [
-      { name: "Eng Ammar Sobhy", role: "Support Line 1", phone: "01507204979", whatsapp: "201507204979" },
-      { name: "Eng Ammar Sobhy", role: "Support Line 2", phone: "01065622720", whatsapp: "201065622720" },
-      { name: "Eng Omar Khaled", role: "Support Line", phone: "01027454742", whatsapp: "201027454742" }
-    ];
-
-    function escHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    function showRateDebug(msg) {
+      const box = document.getElementById("rateDebugBox");
+      if (!box) return;
+      box.style.display = "block";
+      box.textContent = "Debug: " + msg;
     }
 
-    function escAttr(str) {
-      return escHtml(str).replace(/'/g, "&#39;");
-    }
+    function updateCategoryUI() {
+      const category = document.getElementById("categorySelect").value;
+      const gamingEl = document.getElementById("gamingFields");
+      const subEl = document.getElementById("subFields");
+      const dirEl = document.getElementById("direction");
 
-    function formatWaDigits(item) {
-      const explicit = String(item.whatsapp || "").replace(/\D/g, "");
-      if (explicit) return explicit;
-      const digits = String(item.phone || "").replace(/\D/g, "");
-      if (digits.startsWith("01") && digits.length === 11) {
-        return "20" + digits.slice(1);
-      }
-      return digits;
-    }
+      gamingEl.style.display = category === "GAMING_TOPUP" ? "block" : "none";
+      subEl.style.display = category === "DIGITAL_SUB" ? "block" : "none";
 
-    function formatTelHref(phone) {
-      const digits = String(phone || "").replace(/\D/g, "");
-      if (!digits) return "#";
-      if (digits.startsWith("01") && digits.length === 11) {
-        return "tel:+20" + digits.slice(1);
-      }
-      return "tel:+" + digits;
-    }
-
-    function copySupportNumber(phone, btnEl) {
-      if (!phone) return;
-      const onCopied = () => {
-        if (!btnEl) return;
-        const oldText = btnEl.textContent;
-        btnEl.textContent = "Copied!";
-        setTimeout(() => {
-          btnEl.textContent = oldText;
-        }, 1500);
-      };
-
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(phone).then(onCopied).catch(() => fallbackCopy(phone, onCopied));
+      if (category === "GAMING_TOPUP") {
+        dirEl.innerHTML = `
+          <option value="EGP_TO_GAME">Pay in EGP for Top-Up</option>
+          <option value="USD_TO_GAME">Pay in USD for Top-Up</option>
+        `;
+      } else if (category === "DIGITAL_SUB") {
+        dirEl.innerHTML = `
+          <option value="EGP_TO_SUB">Pay in EGP for Subscription</option>
+          <option value="USD_TO_SUB">Pay in USD for Subscription</option>
+        `;
       } else {
-        fallbackCopy(phone, onCopied);
+        dirEl.innerHTML = `
+          <option value="USD_TO_EGP">USD to EGP</option>
+          <option value="EGP_TO_USD">EGP to USD</option>
+        `;
       }
+
+      recalcPreview();
     }
 
-    function fallbackCopy(text, cb) {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand("copy");
-      } catch (_) {}
-      document.body.removeChild(ta);
-      if (cb) cb();
-    }
+    function recalcPreview() {
+      const category = document.getElementById("categorySelect").value;
+      const dir = document.getElementById("direction").value;
+      const amt = parseFloat(document.getElementById("amountInput").value) || 0;
+      const rate = Number(currentSettings.usd_to_egp) || 56;
+      const feePct = Number(currentSettings.fee_percent) || 0;
 
-    function renderSupportCards(list) {
-      const grid = document.getElementById("supportContactsGrid");
-      if (!grid) return;
+      const feeAmt = (amt * feePct) / 100;
+      const netAmt = Math.max(0, amt - feeAmt);
 
-      const contacts = Array.isArray(list) && list.length ? list : FALLBACK_SUPPORT_CONTACTS;
+      let summary = "";
 
-      grid.innerHTML = contacts
-        .map((item) => {
-          const name = item.name || "Support";
-          const role = item.role || "Technical Support";
-          const phone = item.phone || "";
-          const waDigits = formatWaDigits(item);
-          const waHref = waDigits
-            ? `https://wa.me/${encodeURIComponent(waDigits)}?text=${encodeURIComponent("Hello PayPulse Support, I need assistance.")}`
-            : "#";
-          const telHref = formatTelHref(phone);
-
-          return `
-            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-4">
-              <div class="space-y-1">
-                <div class="text-xs font-semibold text-emerald-400">${escHtml(role)}</div>
-                <div class="text-sm font-bold text-white">${escHtml(name)}</div>
-                <div class="text-xs font-mono text-slate-300 pt-0.5" dir="ltr">${escHtml(phone)}</div>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-2 pt-1">
-                ${
-                  waDigits
-                    ? `<a href="${escAttr(waHref)}" target="_blank" rel="noopener noreferrer"
-                        class="flex-1 text-center bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold py-2 px-3 rounded-xl transition">
-                        WhatsApp
-                      </a>`
-                    : ""
-                }
-                ${
-                  phone
-                    ? `<a href="${escAttr(telHref)}"
-                        class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold py-2 px-3 rounded-xl border border-slate-700 transition">
-                        Call
-                      </a>
-                      <button type="button" onclick="copySupportNumber('${escAttr(phone)}', this)"
-                        class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2 px-3 rounded-xl border border-slate-700 transition">
-                        Copy
-                      </button>`
-                    : ""
-                }
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-    }
-
-    async function loadSupportContacts() {
-      renderSupportCards(FALLBACK_SUPPORT_CONTACTS);
-      try {
-        const { data, error } = await sb
-          .from("site_settings")
-          .select("value")
-          .eq("key", SUPPORT_CONTACTS_KEY)
-          .maybeSingle();
-
-        if (!error && Array.isArray(data?.value) && data.value.length > 0) {
-          renderSupportCards(data.value);
+      if (category === "CURRENCY_TRANSFER") {
+        if (dir === "USD_TO_EGP") {
+          const converted = netAmt * rate;
+          summary = `Rate: 1 USD = ${rate} EGP | Fee (${feePct}%): $${feeAmt.toFixed(2)} | You receive: <strong>${converted.toFixed(2)} EGP</strong>`;
+        } else {
+          const converted = rate > 0 ? netAmt / rate : 0;
+          summary = `Rate: 1 USD = ${rate} EGP | Fee (${feePct}%): ${feeAmt.toFixed(2)} EGP | You receive: <strong>$${converted.toFixed(2)} USD</strong>`;
         }
-      } catch (_) {}
-    }
-
-    function switchTab(tab) {
-      const isCreate = tab === "create";
-      document.getElementById("createSection").classList.toggle("hidden", !isCreate);
-      document.getElementById("trackSection").classList.toggle("hidden", isCreate);
-
-      document.getElementById("tabCreate").className = isCreate
-        ? "py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950"
-        : "py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:bg-slate-800";
-
-      document.getElementById("tabTrack").className = !isCreate
-        ? "py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950"
-        : "py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:bg-slate-800";
-    }
-
-    async function loadActivePaymentAccount() {
-      const labelEl = document.getElementById("activeAccountLabel");
-      const numEl = document.getElementById("activeAccountNumber");
-      const typeEl = document.getElementById("activeAccountTypeBadge");
-      const instEl = document.getElementById("activeAccountInstructions");
-      const copyBtn = document.getElementById("copyAccountBtn");
-
-      const { data, error } = await sb.rpc("get_current_payment_account");
-      const acc = Array.isArray(data) ? data[0] : data;
-
-      if (error || !acc) {
-        activePaymentAccount = null;
-        labelEl.textContent = "No active payment channel available right now";
-        numEl.textContent = "Please contact support";
-        typeEl.textContent = "Unavailable";
-        instEl.textContent = "";
-        copyBtn.classList.add("hidden");
-        return;
+      } else {
+        const label = category === "GAMING_TOPUP" ? "Gaming Top-Up" : "Digital Subscription";
+        const unit = dir.startsWith("USD") ? "$" : "";
+        const suffix = dir.startsWith("EGP") ? " EGP" : "";
+        summary = `${label} | Rate Ref: 1 USD = ${rate} EGP | Fee (${feePct}%): ${unit}${feeAmt.toFixed(2)}${suffix} | Net Value: <strong>${unit}${netAmt.toFixed(2)}${suffix}</strong>`;
       }
 
-      activePaymentAccount = acc;
-      labelEl.textContent = acc.label;
-      numEl.textContent = acc.account_number;
-      typeEl.textContent = METHOD_LABELS[acc.method_type] || acc.method_type || "Payment Channel";
-      instEl.textContent = acc.instructions || "";
-      copyBtn.classList.remove("hidden");
-    }
-
-    async function copyActiveAccountNumber() {
-      if (!activePaymentAccount?.account_number) return;
-      try {
-        await navigator.clipboard.writeText(activePaymentAccount.account_number);
-        const btn = document.getElementById("copyAccountBtn");
-        const prev = btn.textContent;
-        btn.textContent = "Copied!";
-        setTimeout(() => { btn.textContent = prev; }, 1500);
-      } catch (_) {}
+      document.getElementById("calcPreview").innerHTML = summary;
     }
 
     async function fetchHighestRate() {
@@ -405,7 +411,12 @@
       } catch (_) {}
 
       try {
-        const apiRes = await fetch("https://open.er-api.com/v6/latest/USD");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        const apiRes = await fetch("https://open.er-api.com/v6/latest/USD", {
+          signal: controller.signal
+        });
+        clearTimeout(timer);
         if (apiRes.ok) {
           const apiJson = await apiRes.json();
           const egp = Number(apiJson?.rates?.EGP);
@@ -420,262 +431,187 @@
       let feePct = DEFAULT_FEE_PERCENT;
       let dbRate = 0;
 
-      const { data, error } = await sb
-        .from("settings")
-        .select("*")
-        .eq("id", 1)
-        .single();
+      const fallbackMax = Math.max(...FALLBACK_RATES);
+      const badgeEl = document.getElementById("liveRateBadge");
 
-      if (!error && data) {
-        feePct = Number(data.fee_percent ?? DEFAULT_FEE_PERCENT);
-        dbRate = Number(data.usd_to_egp ?? 0);
+      if (badgeEl) {
+        badgeEl.textContent = `Max: 1 USD = ${fallbackMax} EGP`;
+      }
+      recalcPreview();
+
+      try {
+        if (!sb) {
+          showRateDebug("Supabase client not initialized.");
+          return;
+        }
+
+        const { data, error } = await sb
+          .from("settings")
+          .select("*")
+          .eq("id", 1)
+          .maybeSingle();
+
+        if (error) {
+          showRateDebug("settings query error: " + error.message);
+        } else if (!data) {
+          showRateDebug("No row found in public.settings with id = 1");
+        } else {
+          feePct = Number(data.fee_percent ?? DEFAULT_FEE_PERCENT);
+          dbRate = Number(data.usd_to_egp ?? 0);
+        }
+      } catch (err) {
+        showRateDebug("loadSettings exception: " + (err?.message || String(err)));
       }
 
-      const highestExternalRate = await fetchHighestRate();
-      const highestRate = Math.max(highestExternalRate, dbRate);
+      let highestExternalRate = fallbackMax;
+      try {
+        highestExternalRate = await fetchHighestRate();
+      } catch (_) {}
 
+      const finalRate = Math.max(highestExternalRate, dbRate);
       currentSettings = {
-        usd_to_egp: Number(highestRate.toFixed(2)),
+        usd_to_egp: Number(finalRate.toFixed(2)),
         fee_percent: feePct
       };
 
-      document.getElementById("liveRateBadge").textContent =
-        `Max: 1 USD = ${currentSettings.usd_to_egp} EGP`;
+      if (badgeEl) {
+        badgeEl.textContent = `Max: 1 USD = ${currentSettings.usd_to_egp} EGP`;
+      }
       recalcPreview();
     }
 
-    function recalcPreview() {
-      const usd = parseFloat(document.getElementById("amountUsd").value) || 0;
-      const rate = currentSettings.usd_to_egp;
-      const feePct = currentSettings.fee_percent;
-      const baseEgp = usd * rate;
-      const totalEgp = baseEgp + (baseEgp * feePct) / 100;
+    async function loadPaymentAccount() {
+      const box = document.getElementById("activeAccountBox");
+      try {
+        const { data, error } = await sb.rpc("get_current_payment_account");
+        if (error) {
+          box.innerHTML = `<span style="color:#fca5a5;">Unable to load payment account: ${error.message}</span>`;
+          return;
+        }
 
-      document.getElementById("calcRate").textContent = `${rate} EGP (Max)`;
-      document.getElementById("calcTotalEgp").textContent = `${totalEgp.toFixed(2)} EGP`;
+        const acc = Array.isArray(data) ? data[0] : data;
+        if (!acc) {
+          box.innerHTML = `<span class="muted">No active payment account available right now.</span>`;
+          return;
+        }
+
+        activePaymentAccount = acc;
+        box.innerHTML = `
+          <div><strong>Send payment to:</strong> ${acc.method || acc.provider || "Payment Account"}</div>
+          <div><strong>Account / Wallet:</strong> <span>${acc.account_number || acc.wallet || acc.details || "-"}</span></div>
+          <div class="muted">${acc.notes || acc.instructions || ""}</div>
+        `;
+      } catch (_) {
+        box.innerHTML = `<span style="color:#fca5a5;">Error loading payment account.</span>`;
+      }
     }
 
-    function generateOrderCode() {
-      const rand = Math.floor(100000 + Math.random() * 900000);
-      return `PP-${rand}`;
+    async function loadSupportContacts() {
+      const listEl = document.getElementById("supportContactsList");
+      try {
+        const { data, error } = await sb
+          .from("site_settings")
+          .select("support_contacts")
+          .limit(1)
+          .maybeSingle();
+
+        if (error) {
+          listEl.innerHTML = `<div class="muted">Support contacts unavailable (${error.message}).</div>`;
+          return;
+        }
+
+        const contacts = Array.isArray(data?.support_contacts) ? data.support_contacts : [];
+        if (!contacts.length) {
+          listEl.innerHTML = `<div class="muted">No support contacts configured yet.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = contacts.map((c) => {
+          const name = c.name || c.label || "Support";
+          const phone = (c.phone || c.number || "").trim();
+          const cleanPhone = phone.replace(/[^\d+]/g, "");
+          const waPhone = cleanPhone.replace(/^\+/, "");
+
+          return `
+            <div class="support-item">
+              <div>
+                <div><strong>${name}</strong></div>
+                <div class="muted">${phone}</div>
+              </div>
+              <div class="support-actions">
+                ${waPhone ? `<a class="mini-btn" target="_blank" rel="noopener" href="https://wa.me/${waPhone}">WhatsApp</a>` : ""}
+                ${cleanPhone ? `<a class="mini-btn" href="tel:${cleanPhone}">Call</a>` : ""}
+                ${phone ? `<button type="button" class="mini-btn" onclick="copyText('${phone.replace(/'/g, "\\'")}')">Copy</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (_) {
+        listEl.innerHTML = `<div class="muted">Could not load technical support contacts.</div>`;
+      }
     }
 
-    async function createOrder() {
-      const usd = parseFloat(document.getElementById("amountUsd").value);
-      const target = document.getElementById("targetDetails").value.trim();
-      const comment = document.getElementById("customerComment").value.trim();
-
-      if (isNaN(usd) || usd <= 0) {
-        alert("Please enter a valid USD amount.");
-        return;
+    function copyText(text) {
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
       }
-      if (!target) {
-        alert("Please enter recipient details or target account.");
-        return;
-      }
+    }
 
-      const btn = document.getElementById("createOrderBtn");
+    document.getElementById("categorySelect").addEventListener("change", updateCategoryUI);
+    document.getElementById("direction").addEventListener("change", recalcPreview);
+    document.getElementById("amountInput").addEventListener("input", recalcPreview);
+
+    document.getElementById("orderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      const statusEl = document.getElementById("formStatus");
+
       btn.disabled = true;
-      btn.textContent = "Creating...";
+      statusEl.style.color = "#93c5fd";
+      statusEl.textContent = "Submitting order...";
 
-      await loadActivePaymentAccount();
+      const category = document.getElementById("categorySelect").value;
+      const baseRef = document.getElementById("referenceCode").value.trim();
 
-      const rate = currentSettings.usd_to_egp;
-      const feePct = currentSettings.fee_percent;
-      const totalPayable = Number(((usd * rate) * (1 + feePct / 100)).toFixed(2));
-      const orderCode = generateOrderCode();
+      let extraDetails = "";
+      if (category === "GAMING_TOPUP") {
+        const game = document.getElementById("gameName").value;
+        const pid = document.getElementById("playerId").value.trim();
+        extraDetails = ` | Game: ${game}${pid ? " | ID/Region: " + pid : ""}`;
+      } else if (category === "DIGITAL_SUB") {
+        const sub = document.getElementById("subService").value.trim();
+        const opt = document.getElementById("subOption").value.trim();
+        extraDetails = ` | Sub: ${sub || "General"}${opt ? " | Info: " + opt : ""}`;
+      }
 
-      const { data, error } = await sb
-        .from("orders")
-        .insert([{
-          order_code: orderCode,
-          amount_usd: usd,
-          applied_rate: rate,
-          fee_percent: feePct,
-          total_payable: totalPayable,
-          currency: "EGP",
-          target_details: target,
-          customer_comment: comment || null,
-          payment_account_id: activePaymentAccount?.id || null,
-          payment_account_label: activePaymentAccount?.label || null,
-          payment_account_number: activePaymentAccount?.account_number || null,
-          status: "PENDING_PROOF"
-        }])
-        .select()
-        .single();
+      const payload = {
+        direction: document.getElementById("direction").value,
+        amount: parseFloat(document.getElementById("amountInput").value),
+        sender_name: document.getElementById("senderName").value.trim(),
+        reference_code: `${baseRef}${extraDetails}`,
+        rate_used: currentSettings.usd_to_egp,
+        fee_percent: currentSettings.fee_percent,
+        payment_account_id: activePaymentAccount?.id ?? null,
+        status: "pending"
+      };
+
+      const { error } = await sb.from("orders").insert([payload]);
 
       btn.disabled = false;
-      btn.textContent = "Create Order & Get Tracking Code";
-
       if (error) {
-        alert("Error creating order: " + error.message);
-        return;
-      }
-
-      document.getElementById("amountUsd").value = "";
-      document.getElementById("targetDetails").value = "";
-      document.getElementById("customerComment").value = "";
-      recalcPreview();
-
-      switchTab("track");
-      document.getElementById("trackCodeInput").value = data.order_code;
-      renderOrder(data);
-      subscribeToOrder(data.order_code);
-      alert(`Order created successfully! Your tracking code is: ${data.order_code}`);
-    }
-
-    async function fetchOrderByCode() {
-      const code = document.getElementById("trackCodeInput").value.trim().toUpperCase();
-      if (!code) {
-        alert("Please enter an order code.");
-        return;
-      }
-
-      const { data, error } = await sb
-        .from("orders")
-        .select("*")
-        .eq("order_code", code)
-        .single();
-
-      if (error || !data) {
-        alert("No order found with this code.");
-        return;
-      }
-
-      renderOrder(data);
-      subscribeToOrder(data.order_code);
-    }
-
-    function renderOrder(order) {
-      activeOrder = order;
-      document.getElementById("orderDetailsCard").classList.remove("hidden");
-      document.getElementById("dOrderCode").textContent = order.order_code;
-      document.getElementById("dAmountUsd").textContent = `${order.amount_usd} USD`;
-      document.getElementById("dTotalPayable").textContent = `${order.total_payable} ${order.currency}`;
-      document.getElementById("dAppliedRate").textContent = `${order.applied_rate} EGP`;
-      document.getElementById("dTarget").textContent = order.target_details;
-
-      const accWrap = document.getElementById("dPaymentAccountWrap");
-      if (order.payment_account_label || order.payment_account_number) {
-        const parts = [order.payment_account_label, order.payment_account_number].filter(Boolean);
-        document.getElementById("dPaymentAccount").textContent = parts.join(" — ");
-        accWrap.classList.remove("hidden");
+        statusEl.style.color = "#fca5a5";
+        statusEl.textContent = "Failed: " + error.message;
       } else {
-        accWrap.classList.add("hidden");
+        statusEl.style.color = "#86efac";
+        statusEl.textContent = "Order submitted successfully!";
+        document.getElementById("orderForm").reset();
+        updateCategoryUI();
       }
+    });
 
-      const st = STATUS_MAP[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
-      const badge = document.getElementById("dStatusBadge");
-      badge.textContent = st.label;
-      badge.className = `px-3 py-1 rounded-full text-xs font-bold ${st.cls}`;
-
-      const refWrap = document.getElementById("dConfirmRefWrap");
-      if (order.confirmation_ref) {
-        document.getElementById("dConfirmRef").textContent = order.confirmation_ref;
-        refWrap.classList.remove("hidden");
-      } else {
-        refWrap.classList.add("hidden");
-      }
-
-      const proofMsg = document.getElementById("proofStatusMsg");
-      if (order.payment_proof_url) {
-        proofMsg.innerHTML = `Payment proof already uploaded — <a href="${order.payment_proof_url}" target="_blank" class="underline text-sky-400">View Image</a>`;
-      } else {
-        proofMsg.textContent = "No payment proof image uploaded yet.";
-      }
-
-      const qrBox = document.getElementById("qrReceiptBox");
-      if (order.status === "COMPLETED") {
-        qrBox.classList.remove("hidden");
-        const container = document.getElementById("qrcodeContainer");
-        container.innerHTML = "";
-        const payload = JSON.stringify({
-          app: "PayPulse",
-          order_code: order.order_code,
-          amount_usd: order.amount_usd,
-          total_payable: `${order.total_payable} ${order.currency}`,
-          ref: order.confirmation_ref || "VERIFIED",
-          status: order.status
-        });
-        new QRCode(container, { text: payload, width: 150, height: 150 });
-        document.getElementById("qrSummaryText").textContent =
-          `Verified receipt for order ${order.order_code} (${order.total_payable} ${order.currency})`;
-      } else {
-        qrBox.classList.add("hidden");
-      }
-    }
-
-    async function uploadProof() {
-      if (!activeOrder) return;
-      const fileInput = document.getElementById("proofFile");
-      const file = fileInput.files[0];
-      if (!file) {
-        alert("Please select a payment proof image first.");
-        return;
-      }
-
-      const btn = document.getElementById("uploadProofBtn");
-      btn.disabled = true;
-      btn.textContent = "Uploading...";
-
-      const ext = file.name.split(".").pop() || "png";
-      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext}`;
-
-      const { error: uploadError } = await sb.storage
-        .from(BUCKET_NAME)
-        .upload(filePath, file, { upsert: true });
-
-      if (uploadError) {
-        btn.disabled = false;
-        btn.textContent = "Upload Proof & Submit for Review";
-        alert("Failed to upload image: " + uploadError.message);
-        return;
-      }
-
-      const { data: publicUrlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(filePath);
-      const proofUrl = publicUrlData.publicUrl;
-
-      const { data: updated, error: updateError } = await sb
-        .from("orders")
-        .update({
-          payment_proof_url: proofUrl,
-          status: "UNDER_REVIEW",
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", activeOrder.id)
-        .select()
-        .single();
-
-      btn.disabled = false;
-      btn.textContent = "Upload Proof & Submit for Review";
-
-      if (updateError) {
-        alert("Image uploaded, but failed to update order status: " + updateError.message);
-        return;
-      }
-
-      renderOrder(updated);
-      alert("Payment proof uploaded! Your order is now Under Review.");
-    }
-
-    function subscribeToOrder(orderCode) {
-      if (realtimeChannel) {
-        sb.removeChannel(realtimeChannel);
-      }
-      realtimeChannel = sb
-        .channel(`order-${orderCode}`)
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "orders", filter: `order_code=eq.${orderCode}` },
-          (payload) => {
-            renderOrder(payload.new);
-          }
-        )
-        .subscribe();
-    }
-
+    updateCategoryUI();
     loadSettings();
-    loadActivePaymentAccount();
+    loadPaymentAccount();
     loadSupportContacts();
   </script>
 </body>
