@@ -323,7 +323,6 @@
       btn.disabled = true;
       btn.textContent = "Creating...";
 
-      // Refresh active account right before creating order so it matches the current cycle/override
       await loadActivePaymentAccount();
 
       const rate = currentSettings.usd_to_egp;
@@ -452,4 +451,76 @@
     }
 
     async function uploadProof() {
-      if (!activeOrder) r
+      if (!activeOrder) return;
+      const fileInput = document.getElementById("proofFile");
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("Please select a payment proof image first.");
+        return;
+      }
+
+      const btn = document.getElementById("uploadProofBtn");
+      btn.disabled = true;
+      btn.textContent = "Uploading...";
+
+      const ext = file.name.split(".").pop() || "png";
+      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await sb.storage
+        .from(BUCKET_NAME)
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) {
+        btn.disabled = false;
+        btn.textContent = "Upload Proof & Submit for Review";
+        alert("Failed to upload image: " + uploadError.message);
+        return;
+      }
+
+      const { data: publicUrlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+      const proofUrl = publicUrlData.publicUrl;
+
+      const { data: updated, error: updateError } = await sb
+        .from("orders")
+        .update({
+          payment_proof_url: proofUrl,
+          status: "UNDER_REVIEW",
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", activeOrder.id)
+        .select()
+        .single();
+
+      btn.disabled = false;
+      btn.textContent = "Upload Proof & Submit for Review";
+
+      if (updateError) {
+        alert("Image uploaded, but failed to update order status: " + updateError.message);
+        return;
+      }
+
+      renderOrder(updated);
+      alert("Payment proof uploaded! Your order is now Under Review.");
+    }
+
+    function subscribeToOrder(orderCode) {
+      if (realtimeChannel) {
+        sb.removeChannel(realtimeChannel);
+      }
+      realtimeChannel = sb
+        .channel(`order-${orderCode}`)
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "orders", filter: `order_code=eq.${orderCode}` },
+          (payload) => {
+            renderOrder(payload.new);
+          }
+        )
+        .subscribe();
+    }
+
+    loadSettings();
+    loadActivePaymentAccount();
+  </script>
+</body>
+</html>
