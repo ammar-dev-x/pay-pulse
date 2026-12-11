@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayPulse — Payment, Gaming Top-Up, Subscriptions &amp; Order Tracking</title>
+  <title>PayPulse — Payment, Gaming Top-Up &amp; Order Tracking</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -14,8 +14,7 @@
         radial-gradient(circle at top left, rgba(56, 189, 248, 0.08), transparent 34%),
         #020617;
     }
-    .game-chip.active,
-    .sub-chip.active {
+    .game-chip.active {
       border-color: #34d399;
       background: rgba(16, 185, 129, 0.14);
       color: #ecfdf5;
@@ -33,29 +32,13 @@
         </div>
         <div>
           <h1 class="text-2xl font-extrabold tracking-tight text-emerald-400">PayPulse</h1>
-          <p class="text-xs sm:text-sm text-slate-400">Currency transfer, gaming top-up, subscriptions, proof upload &amp; live tracking</p>
+          <p class="text-xs sm:text-sm text-slate-400">Currency transfer, gaming top-up, proof upload &amp; live tracking</p>
         </div>
       </div>
       <div id="liveRateBadge" class="bg-slate-950/90 border border-slate-800 px-4 py-2 rounded-xl text-xs font-semibold text-emerald-300">
-        Loading rate...
+        Max: 1 USD = 51.00 EGP
       </div>
     </header>
-
-    <!-- How It Works Strip -->
-    <div class="grid sm:grid-cols-3 gap-2.5 text-xs">
-      <div class="bg-slate-900/65 border border-slate-800/90 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-        <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-300 font-extrabold flex items-center justify-center shrink-0">1</span>
-        <span class="text-slate-300">Pick service or pack &amp; enter details</span>
-      </div>
-      <div class="bg-slate-900/65 border border-slate-800/90 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-        <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-300 font-extrabold flex items-center justify-center shrink-0">2</span>
-        <span class="text-slate-300">Transfer to active channel &amp; upload proof</span>
-      </div>
-      <div class="bg-slate-900/65 border border-slate-800/90 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-        <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-300 font-extrabold flex items-center justify-center shrink-0">3</span>
-        <span class="text-slate-300">Track live status &amp; get QR receipt</span>
-      </div>
-    </div>
 
     <!-- Tabs -->
     <div class="grid grid-cols-2 gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800">
@@ -77,21 +60,16 @@
       <!-- Service Type Switcher -->
       <div>
         <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Service Type</label>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="grid grid-cols-2 gap-2.5">
           <button id="modeCurrencyBtn" type="button" onclick="setServiceMode('currency')"
             class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 border border-emerald-400 transition">
             <span>💸</span>
-            <span>Transfer</span>
+            <span>Payment / Transfer</span>
           </button>
           <button id="modeGamingBtn" type="button" onclick="setServiceMode('gaming')"
             class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition">
             <span>🎮</span>
             <span>Gaming Top-Up</span>
-          </button>
-          <button id="modeSubsBtn" type="button" onclick="setServiceMode('subscriptions')"
-            class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition">
-            <span>📺</span>
-            <span>Subscriptions</span>
           </button>
         </div>
       </div>
@@ -129,18 +107,8 @@
           </span>
         </div>
 
+        <!-- Games Grid with Emojis -->
         <div id="gamesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-
-        <div id="customGameWrap" class="hidden">
-          <label for="customGameNameInput" class="block text-xs text-slate-300 mb-1">Custom Game / Store Name</label>
-          <input id="customGameNameInput" type="text" placeholder="Enter game or gift card name..."
-            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
-        </div>
-
-        <div id="gamingQuickPacksWrap" class="space-y-1.5">
-          <span class="block text-[11px] font-semibold text-slate-400">Quick Packs (Click to set USD amount):</span>
-          <div id="gamingQuickPacks" class="flex flex-wrap gap-1.5"></div>
-        </div>
 
         <div class="grid sm:grid-cols-2 gap-3">
           <div>
@@ -156,62 +124,11 @@
         </div>
       </div>
 
-      <!-- Digital Subscriptions Panel -->
-      <div id="subscriptionsPanel" class="hidden bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-bold text-emerald-300">Select Digital Subscription</h3>
-            <p class="text-xs text-slate-400">Choose streaming, AI, or creative plan &amp; delivery preference</p>
-          </div>
-          <span id="selectedSubBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-            🎬 Netflix
-          </span>
-        </div>
-
-        <div id="subscriptionsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-
-        <div id="customSubWrap" class="hidden">
-          <label for="customSubNameInput" class="block text-xs text-slate-300 mb-1">Custom Subscription Name</label>
-          <input id="customSubNameInput" type="text" placeholder="Enter service name..."
-            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
-        </div>
-
-        <div id="subQuickPacksWrap" class="space-y-1.5">
-          <span class="block text-[11px] font-semibold text-slate-400">Quick Plan Estimates (USD):</span>
-          <div id="subQuickPacks" class="flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <div class="grid sm:grid-cols-2 gap-3">
-          <div>
-            <label for="subDeliveryMode" class="block text-xs text-slate-300 mb-1">Delivery / Setup Preference</label>
-            <select id="subDeliveryMode"
-              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-400">
-              <option value="Gift Card / Redeem Code">Gift Card / Redeem Code</option>
-              <option value="New Account (No Auto-Renew)">New Account (No Auto-Renew)</option>
-              <option value="Extra Member / Slot">Extra Member / Slot</option>
-              <option value="Account Details / Region">Account Details / Region</option>
-            </select>
-          </div>
-          <div>
-            <label for="subPlanDetailsInput" class="block text-xs text-slate-300 mb-1">Plan Duration / Region / Account</label>
-            <input id="subPlanDetailsInput" type="text" placeholder="e.g. 1 Month / 4K / US or email"
-              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
-          </div>
-        </div>
-      </div>
-
-      <div class="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">Amount in USD</label>
-          <input id="amountUsd" type="number" min="1" step="0.01" placeholder="e.g. 100"
-            oninput="recalcPreview()" onchange="recalcPreview()" onkeyup="recalcPreview()"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-        </div>
-        <div>
-          <label for="customerWhatsapp" class="block text-sm text-slate-300 mb-1">WhatsApp / Contact Number</label>
-          <input id="customerWhatsapp" type="tel" placeholder="e.g. 010xxxxxxxx or +20..."
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-        </div>
+      <div>
+        <label class="block text-sm text-slate-300 mb-1">Amount in USD</label>
+        <input id="amountUsd" type="number" min="1" step="0.01" placeholder="e.g. 100"
+          oninput="recalcPreview()" onchange="recalcPreview()" onkeyup="recalcPreview()"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
       </div>
 
       <div>
@@ -226,22 +143,15 @@
           class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400"></textarea>
       </div>
 
-      <!-- Safety & Accuracy Checklist -->
-      <div class="bg-amber-500/10 border border-amber-500/25 rounded-xl px-4 py-3 text-xs text-amber-200/95 space-y-1">
-        <div class="font-bold text-amber-300">Quick Verification Tip:</div>
-        <p>• Double-check your Player ID, region, or recipient details before transferring — completed top-ups cannot be reversed.</p>
-        <p>• We never require account passwords for Player ID top-ups or redeemable gift cards.</p>
-      </div>
-
       <!-- Calculation Box -->
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
         <div class="flex justify-between">
           <span class="text-slate-400">Service Mode:</span>
-          <span id="calcServiceMode" class="font-semibold text-slate-200">Transfer</span>
+          <span id="calcServiceMode" class="font-semibold text-slate-200">Payment / Transfer</span>
         </div>
         <div class="flex justify-between">
           <span class="text-slate-400">Highest Exchange Rate:</span>
-          <span id="calcRate" class="font-semibold text-white">—</span>
+          <span id="calcRate" class="font-semibold text-white">51.00 EGP (Max)</span>
         </div>
         <div class="flex justify-between border-t border-slate-800 pt-2 text-base">
           <span class="text-slate-200 font-bold">Total Payable (EGP):</span>
@@ -268,21 +178,11 @@
         </button>
       </div>
 
-      <!-- Recent Codes on This Device -->
-      <div id="recentOrdersWrap" class="hidden space-y-1.5">
-        <span class="block text-[11px] font-semibold text-slate-400">Recent Orders on This Device:</span>
-        <div id="recentOrdersList" class="flex flex-wrap gap-2"></div>
-      </div>
-
       <div id="orderDetailsCard" class="hidden bg-slate-950 border border-slate-800 rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-          <div class="flex items-center gap-2 flex-wrap">
+          <div>
             <span class="text-xs text-slate-400">Order Code:</span>
-            <span id="dOrderCode" class="font-mono font-bold text-lg text-white"></span>
-            <button type="button" onclick="copyCurrentOrderCode(this)"
-              class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-700 transition">
-              Copy Code
-            </button>
+            <span id="dOrderCode" class="font-mono font-bold text-lg text-white ml-1"></span>
           </div>
           <span id="dStatusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200"></span>
         </div>
@@ -295,7 +195,7 @@
             <span class="text-slate-400">Assigned Account:</span>
             <strong id="dPaymentAccount" class="text-emerald-300"></strong>
           </div>
-          <div class="sm:col-span-2"><span class="text-slate-400">Recipient / Order Details:</span> <strong id="dTarget" class="text-white"></strong></div>
+          <div class="sm:col-span-2"><span class="text-slate-400">Recipient Details:</span> <strong id="dTarget" class="text-white"></strong></div>
           <div id="dConfirmRefWrap" class="hidden sm:col-span-2">
             <span class="text-slate-400">Confirmation Ref:</span> <strong id="dConfirmRef" class="text-emerald-300"></strong>
           </div>
@@ -327,7 +227,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
         <div>
           <h2 class="text-lg font-bold text-white">Technical Support</h2>
-          <p class="text-xs text-slate-400">Need help with your order, top-up, or subscription? Reach our support lines directly</p>
+          <p class="text-xs text-slate-400">Need help with your order or top-up? Reach our support lines directly</p>
         </div>
         <span class="text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
           Live Support
@@ -343,4 +243,626 @@
   <script>
     const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
-    cons
+    const BUCKET_NAME = "payment-proofs";
+    const DEFAULT_FEE_PERCENT = 5;
+    const FALLBACK_RATES = [50.5, 51.0, 50.85];
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const GAMES_CATALOG = [
+      { id: "pubg", name: "PUBG Mobile (UC)", icon: "🎯" },
+      { id: "freefire", name: "Free Fire (Diamonds)", icon: "🔥" },
+      { id: "mlbb", name: "Mobile Legends", icon: "⚔️" },
+      { id: "codm", name: "Call of Duty Mobile", icon: "🔫" },
+      { id: "valorant", name: "Valorant (VP)", icon: "💣" },
+      { id: "roblox", name: "Roblox (Robux)", icon: "🧱" },
+      { id: "fc26", name: "EA FC / FIFA Points", icon: "⚽" },
+      { id: "genshin", name: "Genshin Impact", icon: "✨" },
+      { id: "fortnite", name: "Fortnite (V-Bucks)", icon: "⚡" },
+      { id: "lol", name: "League of Legends / TFT", icon: "🛡️" },
+      { id: "steam", name: "Steam Wallet Code", icon: "🚂" },
+      { id: "playstation", name: "PlayStation Store", icon: "🎮" },
+      { id: "xbox", name: "Xbox Game Pass / Gift", icon: "🟢" },
+      { id: "googleplay", name: "Google Play Gift Card", icon: "▶️" },
+      { id: "apple", name: "Apple / iTunes Card", icon: "🍎" }
+    ];
+
+    let serviceMode = "currency";
+    let selectedGame = GAMES_CATALOG[0];
+    let currentSettings = { usd_to_egp: Number(Math.max(...FALLBACK_RATES).toFixed(2)), fee_percent: DEFAULT_FEE_PERCENT };
+    let activePaymentAccount = null;
+    let activeOrder = null;
+    let realtimeChannel = null;
+
+    const STATUS_MAP = {
+      PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/20 text-amber-300" },
+      UNDER_REVIEW: { label: "Under Review", cls: "bg-sky-500/20 text-sky-300" },
+      COMPLETED: { label: "Completed", cls: "bg-emerald-500/20 text-emerald-300" },
+      REJECTED: { label: "Rejected", cls: "bg-rose-500/20 text-rose-300" }
+    };
+
+    const METHOD_LABELS = {
+      wallet: "Mobile Wallet",
+      bank: "Bank / InstaPay",
+      card: "Card"
+    };
+
+    const SUPPORT_CONTACTS_KEY = "support_contacts";
+    const FALLBACK_SUPPORT_CONTACTS = [
+      { name: "Eng Ammar Sobhy", role: "Support Line 1", phone: "01507204979", whatsapp: "201507204979" },
+      { name: "Eng Ammar Sobhy", role: "Support Line 2", phone: "01065622720", whatsapp: "201065622720" },
+      { name: "Eng Omar Khaled", role: "Support Line", phone: "01027454742", whatsapp: "201027454742" }
+    ];
+
+    function escHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escAttr(str) {
+      return escHtml(str).replace(/'/g, "&#39;");
+    }
+
+    function renderGamesGrid() {
+      const grid = document.getElementById("gamesGrid");
+      if (!grid) return;
+
+      grid.innerHTML = GAMES_CATALOG.map((g) => {
+        const isActive = g.id === selectedGame.id;
+        return `
+          <button type="button" onclick="selectGame('${g.id}')"
+            class="game-chip flex items-center gap-2 text-left px-3 py-2 rounded-xl border text-xs font-bold transition ${
+              isActive
+                ? "active border-emerald-400 bg-emerald-500/15 text-emerald-200"
+                : "border-slate-800 bg-slate-900/90 text-slate-300 hover:bg-slate-800"
+            }">
+            <span class="text-base leading-none">${g.icon}</span>
+            <span class="truncate">${escHtml(g.name)}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectGame(gameId) {
+      const found = GAMES_CATALOG.find((g) => g.id === gameId);
+      if (!found) return;
+      selectedGame = found;
+      renderGamesGrid();
+      const badge = document.getElementById("selectedGameBadge");
+      if (badge) {
+        badge.textContent = `${found.icon} ${found.name}`;
+      }
+      recalcPreview();
+    }
+
+    function setServiceMode(mode) {
+      serviceMode = mode;
+      const isGaming = mode === "gaming";
+
+      document.getElementById("gamingTopupPanel").classList.toggle("hidden", !isGaming);
+      document.getElementById("modeCurrencyBtn").className = !isGaming
+        ? "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 border border-emerald-400 transition"
+        : "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition";
+
+      document.getElementById("modeGamingBtn").className = isGaming
+        ? "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 border border-emerald-400 transition"
+        : "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition";
+
+      document.getElementById("targetDetailsLabel").textContent = isGaming
+        ? "Extra Delivery Notes / Contact (Optional)"
+        : "Recipient Details / Target Account";
+
+      document.getElementById("targetDetails").placeholder = isGaming
+        ? "e.g. WhatsApp number or special pack instructions"
+        : "e.g. PayPal / InstaPay / Wallet / Account number";
+
+      document.getElementById("calcServiceMode").textContent = isGaming
+        ? `Gaming Top-Up (${selectedGame.icon} ${selectedGame.name})`
+        : "Payment / Transfer";
+
+      recalcPreview();
+    }
+
+    function formatWaDigits(item) {
+      const explicit = String(item.whatsapp || "").replace(/\D/g, "");
+      if (explicit) return explicit;
+      const digits = String(item.phone || "").replace(/\D/g, "");
+      if (digits.startsWith("01") && digits.length === 11) {
+        return "20" + digits.slice(1);
+      }
+      return digits;
+    }
+
+    function formatTelHref(phone) {
+      const digits = String(phone || "").replace(/\D/g, "");
+      if (!digits) return "#";
+      if (digits.startsWith("01") && digits.length === 11) {
+        return "tel:+20" + digits.slice(1);
+      }
+      return "tel:+" + digits;
+    }
+
+    function copySupportNumber(phone, btnEl) {
+      if (!phone) return;
+      const onCopied = () => {
+        if (!btnEl) return;
+        const oldText = btnEl.textContent;
+        btnEl.textContent = "Copied!";
+        setTimeout(() => {
+          btnEl.textContent = oldText;
+        }, 1500);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(phone).then(onCopied).catch(() => fallbackCopy(phone, onCopied));
+      } else {
+        fallbackCopy(phone, onCopied);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+      } catch (_) {}
+      document.body.removeChild(ta);
+      if (cb) cb();
+    }
+
+    function renderSupportCards(list) {
+      const grid = document.getElementById("supportContactsGrid");
+      if (!grid) return;
+
+      const contacts = Array.isArray(list) && list.length ? list : FALLBACK_SUPPORT_CONTACTS;
+
+      grid.innerHTML = contacts
+        .map((item) => {
+          const name = item.name || "Support";
+          const role = item.role || "Technical Support";
+          const phone = item.phone || "";
+          const waDigits = formatWaDigits(item);
+          const waHref = waDigits
+            ? `https://wa.me/${encodeURIComponent(waDigits)}?text=${encodeURIComponent("Hello PayPulse Support, I need assistance.")}`
+            : "#";
+          const telHref = formatTelHref(phone);
+
+          return `
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-4">
+              <div class="space-y-1">
+                <div class="text-xs font-semibold text-emerald-400">${escHtml(role)}</div>
+                <div class="text-sm font-bold text-white">${escHtml(name)}</div>
+                <div class="text-xs font-mono text-slate-300 pt-0.5" dir="ltr">${escHtml(phone)}</div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                ${
+                  waDigits
+                    ? `<a href="${escAttr(waHref)}" target="_blank" rel="noopener noreferrer"
+                        class="flex-1 text-center bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold py-2 px-3 rounded-xl transition">
+                        WhatsApp
+                      </a>`
+                    : ""
+                }
+                ${
+                  phone
+                    ? `<a href="${escAttr(telHref)}"
+                        class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold py-2 px-3 rounded-xl border border-slate-700 transition">
+                        Call
+                      </a>
+                      <button type="button" onclick="copySupportNumber('${escAttr(phone)}', this)"
+                        class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2 px-3 rounded-xl border border-slate-700 transition">
+                        Copy
+                      </button>`
+                    : ""
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    async function loadSupportContacts() {
+      renderSupportCards(FALLBACK_SUPPORT_CONTACTS);
+      try {
+        const { data, error } = await sb
+          .from("site_settings")
+          .select("value")
+          .eq("key", SUPPORT_CONTACTS_KEY)
+          .maybeSingle();
+
+        if (!error && Array.isArray(data?.value) && data.value.length > 0) {
+          renderSupportCards(data.value);
+        }
+      } catch (_) {}
+    }
+
+    function switchTab(tab) {
+      const isCreate = tab === "create";
+      document.getElementById("createSection").classList.toggle("hidden", !isCreate);
+      document.getElementById("trackSection").classList.toggle("hidden", isCreate);
+
+      document.getElementById("tabCreate").className = isCreate
+        ? "py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 transition"
+        : "py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:bg-slate-800 transition";
+
+      document.getElementById("tabTrack").className = !isCreate
+        ? "py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 transition"
+        : "py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:bg-slate-800 transition";
+    }
+
+    async function loadActivePaymentAccount() {
+      const labelEl = document.getElementById("activeAccountLabel");
+      const numEl = document.getElementById("activeAccountNumber");
+      const typeEl = document.getElementById("activeAccountTypeBadge");
+      const instEl = document.getElementById("activeAccountInstructions");
+      const copyBtn = document.getElementById("copyAccountBtn");
+
+      try {
+        const { data, error } = await sb.rpc("get_current_payment_account");
+        const acc = Array.isArray(data) ? data[0] : data;
+
+        if (error || !acc) {
+          activePaymentAccount = null;
+          labelEl.textContent = "No active payment channel available right now";
+          numEl.textContent = "Please contact support";
+          typeEl.textContent = "Unavailable";
+          instEl.textContent = "";
+          copyBtn.classList.add("hidden");
+          return;
+        }
+
+        activePaymentAccount = acc;
+        labelEl.textContent = acc.label;
+        numEl.textContent = acc.account_number;
+        typeEl.textContent = METHOD_LABELS[acc.method_type] || acc.method_type || "Payment Channel";
+        instEl.textContent = acc.instructions || "";
+        copyBtn.classList.remove("hidden");
+      } catch (_) {}
+    }
+
+    async function copyActiveAccountNumber() {
+      if (!activePaymentAccount?.account_number) return;
+      try {
+        await navigator.clipboard.writeText(activePaymentAccount.account_number);
+        const btn = document.getElementById("copyAccountBtn");
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = prev; }, 1500);
+      } catch (_) {}
+    }
+
+    async function fetchHighestRate() {
+      const candidates = [...FALLBACK_RATES];
+
+      try {
+        const res = await fetch("./rates.json", { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json.bank_rates)) {
+            json.bank_rates.forEach((r) => {
+              const n = Number(r);
+              if (!isNaN(n) && n > 0) candidates.push(n);
+            });
+          }
+          const single = Number(json.usd_egp || json.rate);
+          if (!isNaN(single) && single > 0) candidates.push(single);
+        }
+      } catch (_) {}
+
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2500);
+        const apiRes = await fetch("https://open.er-api.com/v6/latest/USD", {
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (apiRes.ok) {
+          const apiJson = await apiRes.json();
+          const egp = Number(apiJson?.rates?.EGP);
+          if (!isNaN(egp) && egp > 0) candidates.push(egp);
+        }
+      } catch (_) {}
+
+      return Math.max(...candidates);
+    }
+
+    function applyRateDisplay() {
+      document.getElementById("liveRateBadge").textContent =
+        `Max: 1 USD = ${currentSettings.usd_to_egp.toFixed(2)} EGP`;
+      recalcPreview();
+    }
+
+    async function loadSettings() {
+      applyRateDisplay();
+
+      let feePct = DEFAULT_FEE_PERCENT;
+      let dbRate = 0;
+
+      try {
+        const { data, error } = await sb
+          .from("settings")
+          .select("*")
+          .eq("id", 1)
+          .maybeSingle();
+
+        if (!error && data) {
+          feePct = Number(data.fee_percent ?? DEFAULT_FEE_PERCENT);
+          dbRate = Number(data.usd_to_egp ?? 0);
+        }
+      } catch (_) {}
+
+      const highestExternalRate = await fetchHighestRate();
+      const highestRate = Math.max(highestExternalRate, dbRate);
+
+      currentSettings = {
+        usd_to_egp: Number(highestRate.toFixed(2)),
+        fee_percent: feePct
+      };
+
+      applyRateDisplay();
+    }
+
+    function recalcPreview() {
+      const usd = parseFloat(document.getElementById("amountUsd").value) || 0;
+      const rate = currentSettings.usd_to_egp;
+      const feePct = currentSettings.fee_percent;
+      const baseEgp = usd * rate;
+      const totalEgp = baseEgp + (baseEgp * feePct) / 100;
+
+      document.getElementById("calcRate").textContent = `${rate.toFixed(2)} EGP (Max)`;
+      document.getElementById("calcTotalEgp").textContent = `${totalEgp.toFixed(2)} EGP`;
+    }
+
+    function generateOrderCode() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      return `PP-${rand}`;
+    }
+
+    async function createOrder() {
+      const usd = parseFloat(document.getElementById("amountUsd").value);
+      const rawTarget = document.getElementById("targetDetails").value.trim();
+      const rawComment = document.getElementById("customerComment").value.trim();
+
+      if (isNaN(usd) || usd <= 0) {
+        alert("Please enter a valid USD amount.");
+        return;
+      }
+
+      let finalTarget = rawTarget;
+      let finalComment = rawComment;
+
+      if (serviceMode === "gaming") {
+        const playerId = document.getElementById("playerIdInput").value.trim();
+        const regionOrPack = document.getElementById("gameRegionInput").value.trim();
+
+        if (!playerId) {
+          alert("Please enter your Player ID / User Tag / Account.");
+          return;
+        }
+
+        const gameLine = `${selectedGame.icon} ${selectedGame.name} | ID: ${playerId}${regionOrPack ? ` | Pack/Region: ${regionOrPack}` : ""}`;
+        finalTarget = rawTarget ? `${gameLine} | Note: ${rawTarget}` : gameLine;
+        finalComment = rawComment ? `[Gaming Top-Up] ${rawComment}` : `[Gaming Top-Up] ${selectedGame.name}`;
+      } else if (!rawTarget) {
+        alert("Please enter recipient details or target account.");
+        return;
+      }
+
+      const btn = document.getElementById("createOrderBtn");
+      btn.disabled = true;
+      btn.textContent = "Creating...";
+
+      await loadActivePaymentAccount();
+
+      const rate = currentSettings.usd_to_egp;
+      const feePct = currentSettings.fee_percent;
+      const totalPayable = Number(((usd * rate) * (1 + feePct / 100)).toFixed(2));
+      const orderCode = generateOrderCode();
+
+      const { data, error } = await sb
+        .from("orders")
+        .insert([{
+          order_code: orderCode,
+          amount_usd: usd,
+          applied_rate: rate,
+          fee_percent: feePct,
+          total_payable: totalPayable,
+          currency: "EGP",
+          target_details: finalTarget,
+          customer_comment: finalComment || null,
+          payment_account_id: activePaymentAccount?.id || null,
+          payment_account_label: activePaymentAccount?.label || null,
+          payment_account_number: activePaymentAccount?.account_number || null,
+          status: "PENDING_PROOF"
+        }])
+        .select()
+        .single();
+
+      btn.disabled = false;
+      btn.textContent = "Create Order & Get Tracking Code";
+
+      if (error) {
+        alert("Error creating order: " + error.message);
+        return;
+      }
+
+      document.getElementById("amountUsd").value = "";
+      document.getElementById("targetDetails").value = "";
+      document.getElementById("customerComment").value = "";
+      document.getElementById("playerIdInput").value = "";
+      document.getElementById("gameRegionInput").value = "";
+      recalcPreview();
+
+      switchTab("track");
+      document.getElementById("trackCodeInput").value = data.order_code;
+      renderOrder(data);
+      subscribeToOrder(data.order_code);
+      alert(`Order created successfully! Your tracking code is: ${data.order_code}`);
+    }
+
+    async function fetchOrderByCode() {
+      const code = document.getElementById("trackCodeInput").value.trim().toUpperCase();
+      if (!code) {
+        alert("Please enter an order code.");
+        return;
+      }
+
+      const { data, error } = await sb
+        .from("orders")
+        .select("*")
+        .eq("order_code", code)
+        .single();
+
+      if (error || !data) {
+        alert("No order found with this code.");
+        return;
+      }
+
+      renderOrder(data);
+      subscribeToOrder(data.order_code);
+    }
+
+    function renderOrder(order) {
+      activeOrder = order;
+      document.getElementById("orderDetailsCard").classList.remove("hidden");
+      document.getElementById("dOrderCode").textContent = order.order_code;
+      document.getElementById("dAmountUsd").textContent = `${order.amount_usd} USD`;
+      document.getElementById("dTotalPayable").textContent = `${order.total_payable} ${order.currency}`;
+      document.getElementById("dAppliedRate").textContent = `${order.applied_rate} EGP`;
+      document.getElementById("dTarget").textContent = order.target_details;
+
+      const accWrap = document.getElementById("dPaymentAccountWrap");
+      if (order.payment_account_label || order.payment_account_number) {
+        const parts = [order.payment_account_label, order.payment_account_number].filter(Boolean);
+        document.getElementById("dPaymentAccount").textContent = parts.join(" — ");
+        accWrap.classList.remove("hidden");
+      } else {
+        accWrap.classList.add("hidden");
+      }
+
+      const st = STATUS_MAP[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
+      const badge = document.getElementById("dStatusBadge");
+      badge.textContent = st.label;
+      badge.className = `px-3 py-1 rounded-full text-xs font-bold ${st.cls}`;
+
+      const refWrap = document.getElementById("dConfirmRefWrap");
+      if (order.confirmation_ref) {
+        document.getElementById("dConfirmRef").textContent = order.confirmation_ref;
+        refWrap.classList.remove("hidden");
+      } else {
+        refWrap.classList.add("hidden");
+      }
+
+      const proofMsg = document.getElementById("proofStatusMsg");
+      if (order.payment_proof_url) {
+        proofMsg.innerHTML = `Payment proof already uploaded — <a href="${order.payment_proof_url}" target="_blank" class="underline text-sky-400">View Image</a>`;
+      } else {
+        proofMsg.textContent = "No payment proof image uploaded yet.";
+      }
+
+      const qrBox = document.getElementById("qrReceiptBox");
+      if (order.status === "COMPLETED") {
+        qrBox.classList.remove("hidden");
+        const container = document.getElementById("qrcodeContainer");
+        container.innerHTML = "";
+        const payload = JSON.stringify({
+          app: "PayPulse",
+          order_code: order.order_code,
+          amount_usd: order.amount_usd,
+          total_payable: `${order.total_payable} ${order.currency}`,
+          ref: order.confirmation_ref || "VERIFIED",
+          status: order.status
+        });
+        new QRCode(container, { text: payload, width: 150, height: 150 });
+        document.getElementById("qrSummaryText").textContent =
+          `Verified receipt for order ${order.order_code} (${order.total_payable} ${order.currency})`;
+      } else {
+        qrBox.classList.add("hidden");
+      }
+    }
+
+    async function uploadProof() {
+      if (!activeOrder) return;
+      const fileInput = document.getElementById("proofFile");
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("Please select a payment proof image first.");
+        return;
+      }
+
+      const btn = document.getElementById("uploadProofBtn");
+      btn.disabled = true;
+      btn.textContent = "Uploading...";
+
+      const ext = file.name.split(".").pop() || "png";
+      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await sb.storage
+        .from(BUCKET_NAME)
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) {
+        btn.disabled = false;
+        btn.textContent = "Upload Proof & Submit for Review";
+        alert("Failed to upload image: " + uploadError.message);
+        return;
+      }
+
+      const { data: publicUrlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+      const proofUrl = publicUrlData.publicUrl;
+
+      const { data: updated, error: updateError } = await sb
+        .from("orders")
+        .update({
+          payment_proof_url: proofUrl,
+          status: "UNDER_REVIEW",
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", activeOrder.id)
+        .select()
+        .single();
+
+      btn.disabled = false;
+      btn.textContent = "Upload Proof & Submit for Review";
+
+      if (updateError) {
+        alert("Image uploaded, but failed to update order status: " + updateError.message);
+        return;
+      }
+
+      renderOrder(updated);
+      alert("Payment proof uploaded! Your order is now Under Review.");
+    }
+
+    function subscribeToOrder(orderCode) {
+      if (realtimeChannel) {
+        sb.removeChannel(realtimeChannel);
+      }
+      realtimeChannel = sb
+        .channel(`order-${orderCode}`)
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "orders", filter: `order_code=eq.${orderCode}` },
+          (payload) => {
+            renderOrder(payload.new);
+          }
+        )
+        .subscribe();
+    }
+
+    renderGamesGrid();
+    loadSettings();
+    loadActivePaymentAccount();
+    loadSupportContacts();
+  </script>
+</body>
+</html>
