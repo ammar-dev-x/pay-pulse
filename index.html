@@ -35,6 +35,27 @@
     <section id="createSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
       <h2 class="text-lg font-bold text-white">Order Details</h2>
 
+      <!-- Active Rotation Payment Account Box -->
+      <div id="activeAccountBox" class="bg-slate-950 border border-emerald-500/30 rounded-xl p-4 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Send Payment To (Active Channel)</span>
+          <span id="activeAccountTypeBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">
+            Loading...
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div>
+            <div id="activeAccountLabel" class="text-sm font-bold text-white">Fetching active payment account...</div>
+            <div id="activeAccountNumber" class="font-mono text-base font-extrabold text-emerald-300 mt-0.5">—</div>
+          </div>
+          <button id="copyAccountBtn" type="button" onclick="copyActiveAccountNumber()"
+            class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+            Copy Number
+          </button>
+        </div>
+        <p id="activeAccountInstructions" class="text-xs text-slate-400"></p>
+      </div>
+
       <div>
         <label class="block text-sm text-slate-300 mb-1">Amount in USD</label>
         <input id="amountUsd" type="number" min="1" step="0.01" placeholder="e.g. 100"
@@ -98,6 +119,10 @@
           <div><span class="text-slate-400">Amount (USD):</span> <strong id="dAmountUsd" class="text-white"></strong></div>
           <div><span class="text-slate-400">Total Payable:</span> <strong id="dTotalPayable" class="text-emerald-400"></strong></div>
           <div><span class="text-slate-400">Applied Rate:</span> <strong id="dAppliedRate" class="text-white"></strong></div>
+          <div id="dPaymentAccountWrap" class="hidden">
+            <span class="text-slate-400">Assigned Account:</span>
+            <strong id="dPaymentAccount" class="text-emerald-300"></strong>
+          </div>
           <div class="sm:col-span-2"><span class="text-slate-400">Recipient Details:</span> <strong id="dTarget" class="text-white"></strong></div>
           <div id="dConfirmRefWrap" class="hidden sm:col-span-2">
             <span class="text-slate-400">Confirmation Ref:</span> <strong id="dConfirmRef" class="text-emerald-300"></strong>
@@ -136,6 +161,7 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let currentSettings = { usd_to_egp: Math.max(...FALLBACK_RATES), fee_percent: DEFAULT_FEE_PERCENT };
+    let activePaymentAccount = null;
     let activeOrder = null;
     let realtimeChannel = null;
 
@@ -144,6 +170,12 @@
       UNDER_REVIEW: { label: "Under Review", cls: "bg-sky-500/20 text-sky-300" },
       COMPLETED: { label: "Completed", cls: "bg-emerald-500/20 text-emerald-300" },
       REJECTED: { label: "Rejected", cls: "bg-rose-500/20 text-rose-300" }
+    };
+
+    const METHOD_LABELS = {
+      wallet: "Mobile Wallet",
+      bank: "Bank / InstaPay",
+      card: "Card"
     };
 
     function switchTab(tab) {
@@ -158,6 +190,45 @@
       document.getElementById("tabTrack").className = !isCreate
         ? "py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950"
         : "py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:bg-slate-800";
+    }
+
+    async function loadActivePaymentAccount() {
+      const labelEl = document.getElementById("activeAccountLabel");
+      const numEl = document.getElementById("activeAccountNumber");
+      const typeEl = document.getElementById("activeAccountTypeBadge");
+      const instEl = document.getElementById("activeAccountInstructions");
+      const copyBtn = document.getElementById("copyAccountBtn");
+
+      const { data, error } = await sb.rpc("get_current_payment_account");
+      const acc = Array.isArray(data) ? data[0] : data;
+
+      if (error || !acc) {
+        activePaymentAccount = null;
+        labelEl.textContent = "No active payment channel available right now";
+        numEl.textContent = "Please contact support";
+        typeEl.textContent = "Unavailable";
+        instEl.textContent = "";
+        copyBtn.classList.add("hidden");
+        return;
+      }
+
+      activePaymentAccount = acc;
+      labelEl.textContent = acc.label;
+      numEl.textContent = acc.account_number;
+      typeEl.textContent = METHOD_LABELS[acc.method_type] || acc.method_type || "Payment Channel";
+      instEl.textContent = acc.instructions || "";
+      copyBtn.classList.remove("hidden");
+    }
+
+    async function copyActiveAccountNumber() {
+      if (!activePaymentAccount?.account_number) return;
+      try {
+        await navigator.clipboard.writeText(activePaymentAccount.account_number);
+        const btn = document.getElementById("copyAccountBtn");
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = prev; }, 1500);
+      } catch (_) {}
     }
 
     async function fetchHighestRate() {
@@ -252,6 +323,9 @@
       btn.disabled = true;
       btn.textContent = "Creating...";
 
+      // Refresh active account right before creating order so it matches the current cycle/override
+      await loadActivePaymentAccount();
+
       const rate = currentSettings.usd_to_egp;
       const feePct = currentSettings.fee_percent;
       const totalPayable = Number(((usd * rate) * (1 + feePct / 100)).toFixed(2));
@@ -268,6 +342,9 @@
           currency: "EGP",
           target_details: target,
           customer_comment: comment || null,
+          payment_account_id: activePaymentAccount?.id || null,
+          payment_account_label: activePaymentAccount?.label || null,
+          payment_account_number: activePaymentAccount?.account_number || null,
           status: "PENDING_PROOF"
         }])
         .select()
@@ -324,6 +401,15 @@
       document.getElementById("dAppliedRate").textContent = `${order.applied_rate} EGP`;
       document.getElementById("dTarget").textContent = order.target_details;
 
+      const accWrap = document.getElementById("dPaymentAccountWrap");
+      if (order.payment_account_label || order.payment_account_number) {
+        const parts = [order.payment_account_label, order.payment_account_number].filter(Boolean);
+        document.getElementById("dPaymentAccount").textContent = parts.join(" — ");
+        accWrap.classList.remove("hidden");
+      } else {
+        accWrap.classList.add("hidden");
+      }
+
       const st = STATUS_MAP[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
       const badge = document.getElementById("dStatusBadge");
       badge.textContent = st.label;
@@ -366,75 +452,4 @@
     }
 
     async function uploadProof() {
-      if (!activeOrder) return;
-      const fileInput = document.getElementById("proofFile");
-      const file = fileInput.files[0];
-      if (!file) {
-        alert("Please select a payment proof image first.");
-        return;
-      }
-
-      const btn = document.getElementById("uploadProofBtn");
-      btn.disabled = true;
-      btn.textContent = "Uploading...";
-
-      const ext = file.name.split(".").pop() || "png";
-      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext}`;
-
-      const { error: uploadError } = await sb.storage
-        .from(BUCKET_NAME)
-        .upload(filePath, file, { upsert: true });
-
-      if (uploadError) {
-        btn.disabled = false;
-        btn.textContent = "Upload Proof & Submit for Review";
-        alert("Failed to upload image: " + uploadError.message);
-        return;
-      }
-
-      const { data: publicUrlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(filePath);
-      const proofUrl = publicUrlData.publicUrl;
-
-      const { data: updated, error: updateError } = await sb
-        .from("orders")
-        .update({
-          payment_proof_url: proofUrl,
-          status: "UNDER_REVIEW",
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", activeOrder.id)
-        .select()
-        .single();
-
-      btn.disabled = false;
-      btn.textContent = "Upload Proof & Submit for Review";
-
-      if (updateError) {
-        alert("Image uploaded, but failed to update order status: " + updateError.message);
-        return;
-      }
-
-      renderOrder(updated);
-      alert("Payment proof uploaded! Your order is now Under Review.");
-    }
-
-    function subscribeToOrder(orderCode) {
-      if (realtimeChannel) {
-        sb.removeChannel(realtimeChannel);
-      }
-      realtimeChannel = sb
-        .channel(`order-${orderCode}`)
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "orders", filter: `order_code=eq.${orderCode}` },
-          (payload) => {
-            renderOrder(payload.new);
-          }
-        )
-        .subscribe();
-    }
-
-    loadSettings();
-  </script>
-</body>
-</html>
+      if (!activeOrder) r
