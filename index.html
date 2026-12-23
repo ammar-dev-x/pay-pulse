@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayPulse — Payment, Gaming Top-Up &amp; Order Tracking</title>
+  <title>PayPulse — Transfer, Gaming, Recharge &amp; Bills</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -14,7 +14,8 @@
         radial-gradient(circle at top left, rgba(56, 189, 248, 0.08), transparent 34%),
         #020617;
     }
-    .game-chip.active {
+    .game-chip.active,
+    .bill-chip.active {
       border-color: #34d399;
       background: rgba(16, 185, 129, 0.14);
       color: #ecfdf5;
@@ -32,7 +33,7 @@
         </div>
         <div>
           <h1 class="text-2xl font-extrabold tracking-tight text-emerald-400">PayPulse</h1>
-          <p class="text-xs sm:text-sm text-slate-400">Currency transfer, gaming top-up, proof upload &amp; live tracking</p>
+          <p class="text-xs sm:text-sm text-slate-400">Currency transfer, gaming top-up, telecom recharge, Fawry/Aman &amp; school fees</p>
         </div>
       </div>
       <div id="liveRateBadge" class="bg-slate-950/90 border border-slate-800 px-4 py-2 rounded-xl text-xs font-semibold text-emerald-300">
@@ -60,16 +61,21 @@
       <!-- Service Type Switcher -->
       <div>
         <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Service Type</label>
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <button id="modeCurrencyBtn" type="button" onclick="setServiceMode('currency')"
             class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 border border-emerald-400 transition">
             <span>💸</span>
-            <span>Payment / Transfer</span>
+            <span>Transfer</span>
           </button>
           <button id="modeGamingBtn" type="button" onclick="setServiceMode('gaming')"
             class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition">
             <span>🎮</span>
             <span>Gaming Top-Up</span>
+          </button>
+          <button id="modeBillsBtn" type="button" onclick="setServiceMode('bills')"
+            class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition">
+            <span>🧾</span>
+            <span>Recharge &amp; Bills</span>
           </button>
         </div>
       </div>
@@ -107,7 +113,6 @@
           </span>
         </div>
 
-        <!-- Games Grid with Emojis -->
         <div id="gamesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
 
         <div class="grid sm:grid-cols-2 gap-3">
@@ -124,8 +129,36 @@
         </div>
       </div>
 
+      <!-- Recharge & Bills Panel (Vodafone, Etisalat, Orange, WE, Fawry, Aman, School Fees) -->
+      <div id="billsPanel" class="hidden bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-emerald-300">Telecom Recharge, Fawry, Aman &amp; School Fees</h3>
+            <p class="text-xs text-slate-400">Select provider and enter mobile number, bill code, or student code</p>
+          </div>
+          <span id="selectedBillBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            📱 Vodafone Recharge &amp; Bundles
+          </span>
+        </div>
+
+        <div id="billsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label for="billRefInput" class="block text-xs text-slate-300 mb-1">Mobile Number / Bill Code / Student ID</label>
+            <input id="billRefInput" type="text" placeholder="e.g. 010xxxxxxxx or Fawry/School code"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="billExtraInput" class="block text-xs text-slate-300 mb-1">School Name / Bundle / Notes</label>
+            <input id="billExtraInput" type="text" placeholder="e.g. Flex 70 / School Term 1"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+      </div>
+
       <div>
-        <label class="block text-sm text-slate-300 mb-1">Amount in USD</label>
+        <label class="block text-sm text-slate-300 mb-1">Amount in USD (Quote Equivalent)</label>
         <input id="amountUsd" type="number" min="1" step="0.01" placeholder="e.g. 100"
           oninput="recalcPreview()" onchange="recalcPreview()" onkeyup="recalcPreview()"
           class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
@@ -147,7 +180,7 @@
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 text-sm">
         <div class="flex justify-between">
           <span class="text-slate-400">Service Mode:</span>
-          <span id="calcServiceMode" class="font-semibold text-slate-200">Payment / Transfer</span>
+          <span id="calcServiceMode" class="font-semibold text-slate-200">Transfer</span>
         </div>
         <div class="flex justify-between">
           <span class="text-slate-400">Highest Exchange Rate:</span>
@@ -227,7 +260,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
         <div>
           <h2 class="text-lg font-bold text-white">Technical Support</h2>
-          <p class="text-xs text-slate-400">Need help with your order or top-up? Reach our support lines directly</p>
+          <p class="text-xs text-slate-400">Need help with your order, top-up, or bill? Reach our support lines directly</p>
         </div>
         <span class="text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
           Live Support
@@ -267,8 +300,20 @@
       { id: "apple", name: "Apple / iTunes Card", icon: "🍎" }
     ];
 
+    const BILLS_CATALOG = [
+      { id: "vodafone", name: "Vodafone Recharge & Bundles", icon: "📱" },
+      { id: "etisalat", name: "e& (Etisalat) Recharge", icon: "🟢" },
+      { id: "orange", name: "Orange Recharge & Bundles", icon: "🟠" },
+      { id: "we", name: "WE Recharge & Bills", icon: "🟣" },
+      { id: "fawry", name: "Fawry Services & Bills", icon: "⚡" },
+      { id: "aman", name: "Aman Services & Bills", icon: "🛡️" },
+      { id: "schools", name: "School Tuition / Fees", icon: "🎓" },
+      { id: "other_bill", name: "Other Bill / Service", icon: "➕" }
+    ];
+
     let serviceMode = "currency";
     let selectedGame = GAMES_CATALOG[0];
+    let selectedBill = BILLS_CATALOG[0];
     let currentSettings = { usd_to_egp: Number(Math.max(...FALLBACK_RATES).toFixed(2)), fee_percent: DEFAULT_FEE_PERCENT };
     let activePaymentAccount = null;
     let activeOrder = null;
@@ -332,36 +377,65 @@
       selectedGame = found;
       renderGamesGrid();
       const badge = document.getElementById("selectedGameBadge");
-      if (badge) {
-        badge.textContent = `${found.icon} ${found.name}`;
-      }
+      if (badge) badge.textContent = `${found.icon} ${found.name}`;
+      recalcPreview();
+    }
+
+    function renderBillsGrid() {
+      const grid = document.getElementById("billsGrid");
+      if (!grid) return;
+
+      grid.innerHTML = BILLS_CATALOG.map((b) => {
+        const isActive = b.id === selectedBill.id;
+        return `
+          <button type="button" onclick="selectBill('${b.id}')"
+            class="bill-chip flex items-center gap-2 text-left px-3 py-2 rounded-xl border text-xs font-bold transition ${
+              isActive
+                ? "active border-emerald-400 bg-emerald-500/15 text-emerald-200"
+                : "border-slate-800 bg-slate-900/90 text-slate-300 hover:bg-slate-800"
+            }">
+            <span class="text-base leading-none">${b.icon}</span>
+            <span class="truncate">${escHtml(b.name)}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectBill(billId) {
+      const found = BILLS_CATALOG.find((b) => b.id === billId);
+      if (!found) return;
+      selectedBill = found;
+      renderBillsGrid();
+      const badge = document.getElementById("selectedBillBadge");
+      if (badge) badge.textContent = `${found.icon} ${found.name}`;
       recalcPreview();
     }
 
     function setServiceMode(mode) {
       serviceMode = mode;
       const isGaming = mode === "gaming";
+      const isBills = mode === "bills";
 
       document.getElementById("gamingTopupPanel").classList.toggle("hidden", !isGaming);
-      document.getElementById("modeCurrencyBtn").className = !isGaming
-        ? "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 border border-emerald-400 transition"
-        : "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition";
+      document.getElementById("billsPanel").classList.toggle("hidden", !isBills);
 
-      document.getElementById("modeGamingBtn").className = isGaming
-        ? "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 border border-emerald-400 transition"
-        : "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition";
+      const activeCls = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 border border-emerald-400 transition";
+      const idleCls = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-bold bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800 transition";
 
-      document.getElementById("targetDetailsLabel").textContent = isGaming
-        ? "Extra Delivery Notes / Contact (Optional)"
-        : "Recipient Details / Target Account";
+      document.getElementById("modeCurrencyBtn").className = mode === "currency" ? activeCls : idleCls;
+      document.getElementById("modeGamingBtn").className = isGaming ? activeCls : idleCls;
+      document.getElementById("modeBillsBtn").className = isBills ? activeCls : idleCls;
 
-      document.getElementById("targetDetails").placeholder = isGaming
-        ? "e.g. WhatsApp number or special pack instructions"
-        : "e.g. PayPal / InstaPay / Wallet / Account number";
-
-      document.getElementById("calcServiceMode").textContent = isGaming
-        ? `Gaming Top-Up (${selectedGame.icon} ${selectedGame.name})`
-        : "Payment / Transfer";
+      if (isGaming) {
+        document.getElementById("targetDetailsLabel").textContent = "Extra Delivery Notes / Contact (Optional)";
+        document.getElementById("targetDetails").placeholder = "e.g. WhatsApp number or special pack instructions";
+      } else if (isBills) {
+        document.getElementById("targetDetailsLabel").textContent = "WhatsApp / Contact Number (Optional)";
+        document.getElementById("targetDetails").placeholder = "e.g. 010xxxxxxxx for receipt or confirmation";
+      } else {
+        document.getElementById("targetDetailsLabel").textContent = "Recipient Details / Target Account";
+        document.getElementById("targetDetails").placeholder = "e.g. PayPal / InstaPay / Wallet / Account number";
+      }
 
       recalcPreview();
     }
@@ -391,9 +465,7 @@
         if (!btnEl) return;
         const oldText = btnEl.textContent;
         btnEl.textContent = "Copied!";
-        setTimeout(() => {
-          btnEl.textContent = oldText;
-        }, 1500);
+        setTimeout(() => { btnEl.textContent = oldText; }, 1500);
       };
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -410,9 +482,7 @@
       ta.style.opacity = "0";
       document.body.appendChild(ta);
       ta.select();
-      try {
-        document.execCommand("copy");
-      } catch (_) {}
+      try { document.execCommand("copy"); } catch (_) {}
       document.body.removeChild(ta);
       if (cb) cb();
     }
@@ -423,51 +493,33 @@
 
       const contacts = Array.isArray(list) && list.length ? list : FALLBACK_SUPPORT_CONTACTS;
 
-      grid.innerHTML = contacts
-        .map((item) => {
-          const name = item.name || "Support";
-          const role = item.role || "Technical Support";
-          const phone = item.phone || "";
-          const waDigits = formatWaDigits(item);
-          const waHref = waDigits
-            ? `https://wa.me/${encodeURIComponent(waDigits)}?text=${encodeURIComponent("Hello PayPulse Support, I need assistance.")}`
-            : "#";
-          const telHref = formatTelHref(phone);
+      grid.innerHTML = contacts.map((item) => {
+        const name = item.name || "Support";
+        const role = item.role || "Technical Support";
+        const phone = item.phone || "";
+        const waDigits = formatWaDigits(item);
+        const waHref = waDigits
+          ? `https://wa.me/${encodeURIComponent(waDigits)}?text=${encodeURIComponent("Hello PayPulse Support, I need assistance.")}`
+          : "#";
+        const telHref = formatTelHref(phone);
 
-          return `
-            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-4">
-              <div class="space-y-1">
-                <div class="text-xs font-semibold text-emerald-400">${escHtml(role)}</div>
-                <div class="text-sm font-bold text-white">${escHtml(name)}</div>
-                <div class="text-xs font-mono text-slate-300 pt-0.5" dir="ltr">${escHtml(phone)}</div>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-2 pt-1">
-                ${
-                  waDigits
-                    ? `<a href="${escAttr(waHref)}" target="_blank" rel="noopener noreferrer"
-                        class="flex-1 text-center bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold py-2 px-3 rounded-xl transition">
-                        WhatsApp
-                      </a>`
-                    : ""
-                }
-                ${
-                  phone
-                    ? `<a href="${escAttr(telHref)}"
-                        class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold py-2 px-3 rounded-xl border border-slate-700 transition">
-                        Call
-                      </a>
-                      <button type="button" onclick="copySupportNumber('${escAttr(phone)}', this)"
-                        class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2 px-3 rounded-xl border border-slate-700 transition">
-                        Copy
-                      </button>`
-                    : ""
-                }
-              </div>
+        return `
+          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-4">
+            <div class="space-y-1">
+              <div class="text-xs font-semibold text-emerald-400">${escHtml(role)}</div>
+              <div class="text-sm font-bold text-white">${escHtml(name)}</div>
+              <div class="text-xs font-mono text-slate-300 pt-0.5" dir="ltr">${escHtml(phone)}</div>
             </div>
-          `;
-        })
-        .join("");
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              ${waDigits ? `<a href="${escAttr(waHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold py-2 px-3 rounded-xl transition">WhatsApp</a>` : ""}
+              ${phone ? `
+                <a href="${escAttr(telHref)}" class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold py-2 px-3 rounded-xl border border-slate-700 transition">Call</a>
+                <button type="button" onclick="copySupportNumber('${escAttr(phone)}', this)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2 px-3 rounded-xl border border-slate-700 transition">Copy</button>
+              ` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
     }
 
     async function loadSupportContacts() {
@@ -561,9 +613,7 @@
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 2500);
-        const apiRes = await fetch("https://open.er-api.com/v6/latest/USD", {
-          signal: controller.signal
-        });
+        const apiRes = await fetch("https://open.er-api.com/v6/latest/USD", { signal: controller.signal });
         clearTimeout(timer);
         if (apiRes.ok) {
           const apiJson = await apiRes.json();
@@ -618,6 +668,14 @@
       const baseEgp = usd * rate;
       const totalEgp = baseEgp + (baseEgp * feePct) / 100;
 
+      let modeLabel = "Transfer";
+      if (serviceMode === "gaming") {
+        modeLabel = `Gaming Top-Up (${selectedGame.icon} ${selectedGame.name})`;
+      } else if (serviceMode === "bills") {
+        modeLabel = `Recharge & Bills (${selectedBill.icon} ${selectedBill.name})`;
+      }
+
+      document.getElementById("calcServiceMode").textContent = modeLabel;
       document.getElementById("calcRate").textContent = `${rate.toFixed(2)} EGP (Max)`;
       document.getElementById("calcTotalEgp").textContent = `${totalEgp.toFixed(2)} EGP`;
     }
@@ -643,15 +701,23 @@
       if (serviceMode === "gaming") {
         const playerId = document.getElementById("playerIdInput").value.trim();
         const regionOrPack = document.getElementById("gameRegionInput").value.trim();
-
         if (!playerId) {
           alert("Please enter your Player ID / User Tag / Account.");
           return;
         }
-
         const gameLine = `${selectedGame.icon} ${selectedGame.name} | ID: ${playerId}${regionOrPack ? ` | Pack/Region: ${regionOrPack}` : ""}`;
         finalTarget = rawTarget ? `${gameLine} | Note: ${rawTarget}` : gameLine;
         finalComment = rawComment ? `[Gaming Top-Up] ${rawComment}` : `[Gaming Top-Up] ${selectedGame.name}`;
+      } else if (serviceMode === "bills") {
+        const billRef = document.getElementById("billRefInput").value.trim();
+        const billExtra = document.getElementById("billExtraInput").value.trim();
+        if (!billRef) {
+          alert("Please enter the mobile number, bill code, or student ID.");
+          return;
+        }
+        const billLine = `${selectedBill.icon} ${selectedBill.name} | Ref: ${billRef}${billExtra ? ` | Info: ${billExtra}` : ""}${rawTarget ? ` | WA: ${rawTarget}` : ""}`;
+        finalTarget = billLine;
+        finalComment = rawComment ? `[Recharge & Bills] ${rawComment}` : `[Recharge & Bills] ${selectedBill.name}`;
       } else if (!rawTarget) {
         alert("Please enter recipient details or target account.");
         return;
@@ -700,6 +766,8 @@
       document.getElementById("customerComment").value = "";
       document.getElementById("playerIdInput").value = "";
       document.getElementById("gameRegionInput").value = "";
+      document.getElementById("billRefInput").value = "";
+      document.getElementById("billExtraInput").value = "";
       recalcPreview();
 
       switchTab("track");
@@ -860,6 +928,7 @@
     }
 
     renderGamesGrid();
+    renderBillsGrid();
     loadSettings();
     loadActivePaymentAccount();
     loadSupportContacts();
