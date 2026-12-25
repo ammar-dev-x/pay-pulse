@@ -202,11 +202,37 @@
 
     <!-- Orders List -->
     <section class="space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-bold text-white">Incoming Orders</h2>
           <p class="text-xs text-slate-400">Review uploaded proofs, check assigned account, attach references, and update statuses</p>
         </div>
+        <span id="ordersCountBadge" class="text-xs font-mono text-slate-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
+          0 orders
+        </span>
+      </div>
+
+      <!-- Search, Status Filter & CSV Export -->
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+          <input id="orderSearchInput" type="search" oninput="applyOrderFilters()"
+            placeholder="Search by code (PP-...), recipient, ref, or account..."
+            class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400 flex-1 min-w-[220px]" />
+
+          <select id="orderStatusFilter" onchange="applyOrderFilters()"
+            class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-400">
+            <option value="ALL">All Statuses</option>
+            <option value="PENDING_PROOF">Pending Proof</option>
+            <option value="UNDER_REVIEW">Under Review</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+        </div>
+
+        <button type="button" onclick="exportOrdersCsv()"
+          class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold px-4 py-2.5 rounded-xl transition">
+          Export CSV
+        </button>
       </div>
 
       <div id="ordersContainer" class="space-y-4">
@@ -226,6 +252,8 @@
     let paymentAccounts = [];
     let currentSettingsRow = null;
     let isBootstrappingAuth = false;
+    let ordersCache = [];
+    let filteredOrdersCache = [];
 
     const STATUS_BADGES = {
       PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/15 text-amber-300 border border-amber-500/30" },
@@ -722,6 +750,170 @@
       return { url: "", mode: "error", error: "Invalid proof path" };
     }
 
+    function updateOrdersCountBadge(shownCount, totalCount) {
+      const badge = document.getElementById("ordersCountBadge");
+      if (!badge) return;
+      badge.textContent = shownCount === totalCount
+        ? `${totalCount} orders`
+        : `${shownCount} / ${totalCount} orders`;
+    }
+
+    function renderOrdersList(items) {
+      const container = document.getElementById("ordersContainer");
+      if (!container) return;
+
+      updateOrdersCountBadge(items.length, ordersCache.length);
+
+      if (!ordersCache.length) {
+        container.innerHTML = `<div class="bg-slate-900/70 border border-slate-800 rounded-3xl p-6 text-sm text-slate-400">No orders yet.</div>`;
+        return;
+      }
+
+      if (!items.length) {
+        container.innerHTML = `<div class="bg-slate-900/70 border border-slate-800 rounded-3xl p-6 text-sm text-slate-400">No matching orders for the current search/filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(({ order, proof }) => {
+        const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200 border border-slate-700" };
+        const assignedAccText = [order.payment_account_label, order.payment_account_number].filter(Boolean).join(" — ");
+
+        let proofHtml = `<span class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">No payment proof uploaded yet</span>`;
+        if (order.payment_proof_url) {
+          if (proof.url) {
+            const label = proof.mode === "signed"
+              ? "View Payment Proof (Signed 10m)"
+              : "View Payment Proof (Legacy Link)";
+            proofHtml = `<a href="${escapeAttr(proof.url)}" target="_blank" rel="noopener noreferrer" class="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-sky-500/25 transition">${label}</a>`;
+          } else {
+            proofHtml = `<span class="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-xl">Proof restricted / sign failed: ${escapeHtml(proof.error || "Check storage policy")}</span>`;
+          }
+        }
+
+        return `
+          <div data-order-card="${escapeAttr(order.id)}" class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
+              <div class="flex items-center gap-3">
+                <span class="font-mono font-bold text-base text-white bg-slate-950 border border-slate-800 px-3 py-1 rounded-xl">${escapeHtml(order.order_code)}</span>
+                <span class="px-3 py-1 rounded-full text-xs font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
+              </div>
+              <span class="text-xs text-slate-400">${new Date(order.created_at).toLocaleString("en-US")}</span>
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-3 text-sm bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4">
+              <div><span class="text-slate-400">Amount:</span> <strong class="text-white">${escapeHtml(order.amount_usd)} USD</strong></div>
+              <div><span class="text-slate-400">Total Payable:</span> <strong class="text-emerald-400">${escapeHtml(order.total_payable)} ${escapeHtml(order.currency || "EGP")}</strong></div>
+              <div><span class="text-slate-400">Applied Rate:</span> <strong class="text-white">${escapeHtml(order.applied_rate)} EGP</strong></div>
+              <div class="sm:col-span-3"><span class="text-slate-400">Recipient Details:</span> <strong class="text-white">${escapeHtml(order.target_details)}</strong></div>
+              ${assignedAccText ? `<div class="sm:col-span-3"><span class="text-slate-400">Assigned Account:</span> <strong class="text-emerald-300 font-mono">${escapeHtml(assignedAccText)}</strong></div>` : ""}
+              ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">Customer Note:</span> <span class="text-slate-200">${escapeHtml(order.customer_comment)}</span></div>` : ""}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 text-sm">
+              ${proofHtml}
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-3 pt-3 border-t border-slate-800">
+              <select id="status-${escapeAttr(order.id)}" class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
+                <option value="PENDING_PROOF" ${order.status === "PENDING_PROOF" ? "selected" : ""}>Pending Proof</option>
+                <option value="UNDER_REVIEW" ${order.status === "UNDER_REVIEW" ? "selected" : ""}>Under Review</option>
+                <option value="COMPLETED" ${order.status === "COMPLETED" ? "selected" : ""}>Completed (Issue QR)</option>
+                <option value="REJECTED" ${order.status === "REJECTED" ? "selected" : ""}>Rejected</option>
+              </select>
+
+              <input id="ref-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.confirmation_ref || "")}" placeholder="Confirmation / Transaction Ref"
+                class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+
+              <input id="note-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.admin_note || "")}" placeholder="Admin note (optional)"
+                class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5">
+              <button type="button" onclick="deleteOrder('${escapeAttr(order.id)}', '${escapeAttr(order.order_code)}', '${escapeAttr(order.payment_proof_url || "")}', this)"
+                class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 font-bold text-sm px-5 py-2.5 rounded-2xl transition">
+                Delete Order
+              </button>
+              <button type="button" onclick="updateOrder('${escapeAttr(order.id)}')"
+                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-2.5 rounded-2xl transition">
+                Save Order Update
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function applyOrderFilters() {
+      const q = (document.getElementById("orderSearchInput")?.value || "").trim().toLowerCase();
+      const status = document.getElementById("orderStatusFilter")?.value || "ALL";
+
+      filteredOrdersCache = ordersCache.filter(({ order }) => {
+        const matchesStatus = status === "ALL" || order.status === status;
+        const hay = [
+          order.order_code,
+          order.target_details,
+          order.customer_comment,
+          order.confirmation_ref,
+          order.admin_note,
+          order.payment_account_label,
+          order.payment_account_number,
+          order.status
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        const matchesQuery = !q || hay.includes(q);
+        return matchesStatus && matchesQuery;
+      });
+
+      renderOrdersList(filteredOrdersCache);
+    }
+
+    function escapeCsvCell(val) {
+      const s = String(val ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    }
+
+    function exportOrdersCsv() {
+      const source = filteredOrdersCache.length || (document.getElementById("orderSearchInput")?.value || "").trim() || (document.getElementById("orderStatusFilter")?.value || "ALL") !== "ALL"
+        ? filteredOrdersCache
+        : ordersCache;
+
+      if (!source.length) {
+        alert("No orders to export.");
+        return;
+      }
+
+      const headers = [
+        "order_code",
+        "status",
+        "amount_usd",
+        "applied_rate",
+        "total_payable",
+        "currency",
+        "target_details",
+        "payment_account_label",
+        "payment_account_number",
+        "confirmation_ref",
+        "admin_note",
+        "created_at"
+      ];
+
+      const lines = [
+        headers.join(","),
+        ...source.map(({ order }) => headers.map((h) => escapeCsvCell(order[h])).join(","))
+      ];
+
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `paypulse-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
     async function loadOrders() {
       const container = document.getElementById("ordersContainer");
       if (!sb || !container) return;
@@ -737,85 +929,15 @@
           return;
         }
 
-        if (!data || data.length === 0) {
-          container.innerHTML = `<div class="bg-slate-900/70 border border-slate-800 rounded-3xl p-6 text-sm text-slate-400">No orders yet.</div>`;
-          return;
-        }
-
-        const resolvedOrders = await Promise.all(
-          data.map(async (order) => ({
+        const rawOrders = data || [];
+        ordersCache = await Promise.all(
+          rawOrders.map(async (order) => ({
             order,
             proof: await resolvePaymentProofUrl(order.payment_proof_url)
           }))
         );
 
-        container.innerHTML = resolvedOrders.map(({ order, proof }) => {
-          const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200 border border-slate-700" };
-          const assignedAccText = [order.payment_account_label, order.payment_account_number].filter(Boolean).join(" — ");
-
-          let proofHtml = `<span class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">No payment proof uploaded yet</span>`;
-          if (order.payment_proof_url) {
-            if (proof.url) {
-              const label = proof.mode === "signed"
-                ? "View Payment Proof (Signed 10m)"
-                : "View Payment Proof (Legacy Link)";
-              proofHtml = `<a href="${escapeAttr(proof.url)}" target="_blank" rel="noopener noreferrer" class="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-sky-500/25 transition">${label}</a>`;
-            } else {
-              proofHtml = `<span class="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-xl">Proof restricted / sign failed: ${escapeHtml(proof.error || "Check storage policy")}</span>`;
-            }
-          }
-
-          return `
-            <div data-order-card="${escapeAttr(order.id)}" class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-lg">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
-                <div class="flex items-center gap-3">
-                  <span class="font-mono font-bold text-base text-white bg-slate-950 border border-slate-800 px-3 py-1 rounded-xl">${escapeHtml(order.order_code)}</span>
-                  <span class="px-3 py-1 rounded-full text-xs font-bold ${badge.cls}">${escapeHtml(badge.label)}</span>
-                </div>
-                <span class="text-xs text-slate-400">${new Date(order.created_at).toLocaleString("en-US")}</span>
-              </div>
-
-              <div class="grid sm:grid-cols-3 gap-3 text-sm bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4">
-                <div><span class="text-slate-400">Amount:</span> <strong class="text-white">${escapeHtml(order.amount_usd)} USD</strong></div>
-                <div><span class="text-slate-400">Total Payable:</span> <strong class="text-emerald-400">${escapeHtml(order.total_payable)} ${escapeHtml(order.currency || "EGP")}</strong></div>
-                <div><span class="text-slate-400">Applied Rate:</span> <strong class="text-white">${escapeHtml(order.applied_rate)} EGP</strong></div>
-                <div class="sm:col-span-3"><span class="text-slate-400">Recipient Details:</span> <strong class="text-white">${escapeHtml(order.target_details)}</strong></div>
-                ${assignedAccText ? `<div class="sm:col-span-3"><span class="text-slate-400">Assigned Account:</span> <strong class="text-emerald-300 font-mono">${escapeHtml(assignedAccText)}</strong></div>` : ""}
-                ${order.customer_comment ? `<div class="sm:col-span-3"><span class="text-slate-400">Customer Note:</span> <span class="text-slate-200">${escapeHtml(order.customer_comment)}</span></div>` : ""}
-              </div>
-
-              <div class="flex flex-wrap items-center gap-3 text-sm">
-                ${proofHtml}
-              </div>
-
-              <div class="grid sm:grid-cols-3 gap-3 pt-3 border-t border-slate-800">
-                <select id="status-${escapeAttr(order.id)}" class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400">
-                  <option value="PENDING_PROOF" ${order.status === "PENDING_PROOF" ? "selected" : ""}>Pending Proof</option>
-                  <option value="UNDER_REVIEW" ${order.status === "UNDER_REVIEW" ? "selected" : ""}>Under Review</option>
-                  <option value="COMPLETED" ${order.status === "COMPLETED" ? "selected" : ""}>Completed (Issue QR)</option>
-                  <option value="REJECTED" ${order.status === "REJECTED" ? "selected" : ""}>Rejected</option>
-                </select>
-
-                <input id="ref-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.confirmation_ref || "")}" placeholder="Confirmation / Transaction Ref"
-                  class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
-
-                <input id="note-${escapeAttr(order.id)}" type="text" value="${escapeAttr(order.admin_note || "")}" placeholder="Admin note (optional)"
-                  class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
-              </div>
-
-              <div class="flex flex-wrap items-center justify-end gap-2.5">
-                <button type="button" onclick="deleteOrder('${escapeAttr(order.id)}', '${escapeAttr(order.order_code)}', '${escapeAttr(order.payment_proof_url || "")}', this)"
-                  class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 font-bold text-sm px-5 py-2.5 rounded-2xl transition">
-                  Delete Order
-                </button>
-                <button type="button" onclick="updateOrder('${escapeAttr(order.id)}')"
-                  class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-2.5 rounded-2xl transition">
-                  Save Order Update
-                </button>
-              </div>
-            </div>
-          `;
-        }).join("");
+        applyOrderFilters();
       } catch (err) {
         container.innerHTML = `<p class="text-sm text-rose-400">Error: ${escapeHtml(err.message)}</p>`;
       }
@@ -875,11 +997,8 @@
           return;
         }
 
-        const cardEl = btnEl?.closest("[data-order-card]");
-        if (cardEl) cardEl.remove();
-        if (!document.querySelector("[data-order-card]")) {
-          loadOrders();
-        }
+        ordersCache = ordersCache.filter((item) => String(item.order.id) !== String(orderId));
+        applyOrderFilters();
       } catch (err) {
         alert("Error deleting order: " + (err?.message || err));
         if (btnEl) {
