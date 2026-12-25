@@ -130,7 +130,7 @@
         </div>
       </div>
 
-      <!-- Recharge & Bills Panel (Vodafone, Etisalat, Orange, WE, Fawry, Aman, School Fees) -->
+      <!-- Recharge & Bills Panel -->
       <div id="billsPanel" class="hidden bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -351,6 +351,23 @@
 
     function escAttr(str) {
       return escHtml(str).replace(/'/g, "&#39;");
+    }
+
+    function normalizeOrderRow(raw, fallbackTarget = "") {
+      return {
+        id: raw?.id ?? null,
+        order_code: raw?.order_code ?? "",
+        amount_usd: raw?.amount_usd ?? 0,
+        applied_rate: raw?.applied_rate ?? 0,
+        total_payable: raw?.total_payable ?? 0,
+        currency: raw?.currency || "EGP",
+        status: raw?.status || "PENDING_PROOF",
+        target_details: raw?.target_details ?? fallbackTarget,
+        payment_account_label: raw?.payment_account_label ?? null,
+        payment_account_number: raw?.payment_account_number ?? null,
+        confirmation_ref: raw?.confirmation_ref ?? null,
+        payment_proof_url: raw?.payment_proof_url ?? null
+      };
     }
 
     function extractProofStoragePath(proofValue) {
@@ -766,11 +783,6 @@
       document.getElementById("calcTotalEgp").textContent = `${totalEgp.toFixed(2)} EGP`;
     }
 
-    function generateOrderCode() {
-      const rand = Math.floor(100000 + Math.random() * 900000);
-      return `PP-${rand}`;
-    }
-
     async function createOrder() {
       const usd = parseFloat(document.getElementById("amountUsd").value);
       const rawTarget = document.getElementById("targetDetails").value.trim();
@@ -813,39 +825,22 @@
       btn.disabled = true;
       btn.textContent = "Creating...";
 
-      await loadActivePaymentAccount();
-
-      const rate = currentSettings.usd_to_egp;
-      const feePct = currentSettings.fee_percent;
-      const totalPayable = Number(((usd * rate) * (1 + feePct / 100)).toFixed(2));
-      const orderCode = generateOrderCode();
-
-      const { data, error } = await sb
-        .from("orders")
-        .insert([{
-          order_code: orderCode,
-          amount_usd: usd,
-          applied_rate: rate,
-          fee_percent: feePct,
-          total_payable: totalPayable,
-          currency: "EGP",
-          target_details: finalTarget,
-          customer_comment: finalComment || null,
-          payment_account_id: activePaymentAccount?.id || null,
-          payment_account_label: activePaymentAccount?.label || null,
-          payment_account_number: activePaymentAccount?.account_number || null,
-          status: "PENDING_PROOF"
-        }])
-        .select()
-        .single();
+      const { data, error } = await sb.rpc("create_order", {
+        p_amount_usd: usd,
+        p_target_details: finalTarget,
+        p_customer_comment: finalComment || null
+      });
 
       btn.disabled = false;
       btn.textContent = "Create Order & Get Tracking Code";
 
-      if (error) {
-        alert("Error creating order: " + error.message);
+      const createdRaw = Array.isArray(data) ? data[0] : data;
+      if (error || !createdRaw) {
+        alert("Error creating order: " + (error?.message || "Unknown error"));
         return;
       }
+
+      const createdOrder = normalizeOrderRow(createdRaw, finalTarget);
 
       document.getElementById("amountUsd").value = "";
       document.getElementById("targetDetails").value = "";
@@ -857,10 +852,10 @@
       recalcPreview();
 
       switchTab("track");
-      document.getElementById("trackCodeInput").value = data.order_code;
-      await renderOrder(data);
-      subscribeToOrder(data.order_code);
-      alert(`Order created successfully! Your tracking code is: ${data.order_code}`);
+      document.getElementById("trackCodeInput").value = createdOrder.order_code;
+      await renderOrder(createdOrder);
+      subscribeToOrder(createdOrder.order_code);
+      alert(`Order created successfully! Your tracking code is: ${createdOrder.order_code}`);
     }
 
     async function fetchOrderByCode() {
@@ -878,45 +873,46 @@
         return;
       }
 
-      await renderOrder(order);
-      subscribeToOrder(order.order_code);
+      const normalized = normalizeOrderRow(order);
+      await renderOrder(normalized);
+      subscribeToOrder(normalized.order_code);
     }
 
     async function renderOrder(order) {
-      activeOrder = order;
+      activeOrder = normalizeOrderRow(order);
       document.getElementById("orderDetailsCard").classList.remove("hidden");
-      document.getElementById("dOrderCode").textContent = order.order_code;
-      document.getElementById("dAmountUsd").textContent = `${order.amount_usd} USD`;
-      document.getElementById("dTotalPayable").textContent = `${order.total_payable} ${order.currency}`;
-      document.getElementById("dAppliedRate").textContent = `${order.applied_rate} EGP`;
-      document.getElementById("dTarget").textContent = order.target_details;
+      document.getElementById("dOrderCode").textContent = activeOrder.order_code;
+      document.getElementById("dAmountUsd").textContent = `${activeOrder.amount_usd} USD`;
+      document.getElementById("dTotalPayable").textContent = `${activeOrder.total_payable} ${activeOrder.currency}`;
+      document.getElementById("dAppliedRate").textContent = `${activeOrder.applied_rate} EGP`;
+      document.getElementById("dTarget").textContent = activeOrder.target_details;
 
       const accWrap = document.getElementById("dPaymentAccountWrap");
-      if (order.payment_account_label || order.payment_account_number) {
-        const parts = [order.payment_account_label, order.payment_account_number].filter(Boolean);
+      if (activeOrder.payment_account_label || activeOrder.payment_account_number) {
+        const parts = [activeOrder.payment_account_label, activeOrder.payment_account_number].filter(Boolean);
         document.getElementById("dPaymentAccount").textContent = parts.join(" — ");
         accWrap.classList.remove("hidden");
       } else {
         accWrap.classList.add("hidden");
       }
 
-      const st = STATUS_MAP[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200" };
+      const st = STATUS_MAP[activeOrder.status] || { label: activeOrder.status, cls: "bg-slate-800 text-slate-200" };
       const badge = document.getElementById("dStatusBadge");
       badge.textContent = st.label;
       badge.className = `px-3 py-1 rounded-full text-xs font-bold ${st.cls}`;
 
       const refWrap = document.getElementById("dConfirmRefWrap");
-      if (order.confirmation_ref) {
-        document.getElementById("dConfirmRef").textContent = order.confirmation_ref;
+      if (activeOrder.confirmation_ref) {
+        document.getElementById("dConfirmRef").textContent = activeOrder.confirmation_ref;
         refWrap.classList.remove("hidden");
       } else {
         refWrap.classList.add("hidden");
       }
 
       const proofMsg = document.getElementById("proofStatusMsg");
-      if (order.payment_proof_url) {
+      if (activeOrder.payment_proof_url) {
         proofMsg.textContent = "Generating secure proof link...";
-        const proof = await resolveProofUrl(order.payment_proof_url);
+        const proof = await resolveProofUrl(activeOrder.payment_proof_url);
         if (proof.url) {
           const label = proof.mode === "signed" ? "View Image (Signed 10m)" : "View Image";
           proofMsg.innerHTML = `Payment proof already uploaded — <a href="${escAttr(proof.url)}" target="_blank" rel="noopener noreferrer" class="underline text-sky-400">${label}</a>`;
@@ -927,7 +923,7 @@
         proofMsg.textContent = "No payment proof image uploaded yet.";
       }
 
-      renderQrReceipt(order);
+      renderQrReceipt(activeOrder);
     }
 
     async function uploadProof() {
@@ -971,7 +967,7 @@
         return;
       }
 
-      await renderOrder(updated);
+      await renderOrder(normalizeOrderRow(updated, activeOrder.target_details));
       alert("Payment proof uploaded! Your order is now Under Review.");
     }
 
@@ -985,7 +981,7 @@
           "postgres_changes",
           { event: "UPDATE", schema: "public", table: "orders", filter: `order_code=eq.${orderCode}` },
           (payload) => {
-            renderOrder(payload.new);
+            renderOrder(normalizeOrderRow(payload.new, activeOrder?.target_details || ""));
           }
         )
         .subscribe();
