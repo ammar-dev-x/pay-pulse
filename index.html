@@ -784,19 +784,16 @@
         return;
       }
 
-      const { data, error } = await sb
-        .from("orders")
-        .select("*")
-        .eq("order_code", code)
-        .single();
+      const { data, error } = await sb.rpc("get_order_by_code", { p_code: code });
+      const order = Array.isArray(data) ? data[0] : data;
 
-      if (error || !data) {
+      if (error || !order) {
         alert("No order found with this code.");
         return;
       }
 
-      renderOrder(data);
-      subscribeToOrder(data.order_code);
+      renderOrder(order);
+      subscribeToOrder(order.order_code);
     }
 
     function renderOrder(order) {
@@ -832,7 +829,7 @@
 
       const proofMsg = document.getElementById("proofStatusMsg");
       if (order.payment_proof_url) {
-        proofMsg.innerHTML = `Payment proof already uploaded — <a href="${order.payment_proof_url}" target="_blank" class="underline text-sky-400">View Image</a>`;
+        proofMsg.innerHTML = `Payment proof already uploaded — <a href="${escAttr(order.payment_proof_url)}" target="_blank" rel="noopener noreferrer" class="underline text-sky-400">View Image</a>`;
       } else {
         proofMsg.textContent = "No payment proof image uploaded yet.";
       }
