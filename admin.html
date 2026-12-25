@@ -335,7 +335,15 @@
           return;
         }
 
-        const mode = acc.is_manual_override ? "MANUAL PIN" : `AUTO (${acc.interval_minutes}m)`;
+        const intervalMin =
+          acc.interval_minutes ??
+          acc.rotation_interval_minutes ??
+          currentSettingsRow?.rotation_interval_minutes ??
+          60;
+        const isManual =
+          acc.is_manual_override ??
+          Boolean(currentSettingsRow?.manual_override_account_id);
+        const mode = isManual ? "MANUAL PIN" : `AUTO (${intervalMin}m)`;
         banner.textContent = `Active [${mode}]: ${acc.label} • ${acc.account_number}`;
       } catch (_) {
         banner.textContent = "Active channel: Unavailable";
