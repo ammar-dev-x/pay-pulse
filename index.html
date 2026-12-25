@@ -277,6 +277,7 @@
     const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
     const BUCKET_NAME = "payment-proofs";
+    const SIGNED_URL_TTL_SECONDS = 600;
     const DEFAULT_FEE_PERCENT = 5;
     const FALLBACK_RATES = [50.5, 51.0, 50.85];
 
@@ -349,6 +350,43 @@
 
     function escAttr(str) {
       return escHtml(str).replace(/'/g, "&#39;");
+    }
+
+    function extractProofStoragePath(proofValue) {
+      const raw = String(proofValue || "").trim();
+      if (!raw) return "";
+      if (!/^https?:\/\//i.test(raw)) {
+        return raw.replace(/^\/+/, "");
+      }
+      const match = raw.match(/\/storage\/v1\/object\/(?:public|sign)\/payment-proofs\/([^?#]+)/i);
+      return match ? decodeURIComponent(match[1]) : "";
+    }
+
+    async function resolveProofUrl(proofValue) {
+      const raw = String(proofValue || "").trim();
+      if (!raw) return { url: "", mode: "none" };
+
+      const storagePath = extractProofStoragePath(raw);
+      if (storagePath) {
+        try {
+          const { data, error } = await sb.storage
+            .from(BUCKET_NAME)
+            .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
+
+          if (!error && data?.signedUrl) {
+            return { url: data.signedUrl, mode: "signed" };
+          }
+          return { url: "", mode: "error", error: error?.message || "Failed to sign URL" };
+        } catch (err) {
+          return { url: "", mode: "error", error: err.message };
+        }
+      }
+
+      if (/^https?:\/\//i.test(raw)) {
+        return { url: raw, mode: "legacy" };
+      }
+
+      return { url: "", mode: "error", error: "Invalid proof path" };
     }
 
     function renderGamesGrid() {
@@ -772,7 +810,7 @@
 
       switchTab("track");
       document.getElementById("trackCodeInput").value = data.order_code;
-      renderOrder(data);
+      await renderOrder(data);
       subscribeToOrder(data.order_code);
       alert(`Order created successfully! Your tracking code is: ${data.order_code}`);
     }
@@ -792,11 +830,11 @@
         return;
       }
 
-      renderOrder(order);
+      await renderOrder(order);
       subscribeToOrder(order.order_code);
     }
 
-    function renderOrder(order) {
+    async function renderOrder(order) {
       activeOrder = order;
       document.getElementById("orderDetailsCard").classList.remove("hidden");
       document.getElementById("dOrderCode").textContent = order.order_code;
@@ -829,7 +867,14 @@
 
       const proofMsg = document.getElementById("proofStatusMsg");
       if (order.payment_proof_url) {
-        proofMsg.innerHTML = `Payment proof already uploaded — <a href="${escAttr(order.payment_proof_url)}" target="_blank" rel="noopener noreferrer" class="underline text-sky-400">View Image</a>`;
+        proofMsg.textContent = "Generating secure proof link...";
+        const proof = await resolveProofUrl(order.payment_proof_url);
+        if (proof.url) {
+          const label = proof.mode === "signed" ? "View Image (Signed 10m)" : "View Image";
+          proofMsg.innerHTML = `Payment proof already uploaded — <a href="${escAttr(proof.url)}" target="_blank" rel="noopener noreferrer" class="underline text-sky-400">${label}</a>`;
+        } else {
+          proofMsg.textContent = `Payment proof uploaded, but preview is restricted (${proof.error || "check storage policy"}).`;
+        }
       } else {
         proofMsg.textContent = "No payment proof image uploaded yet.";
       }
@@ -868,8 +913,8 @@
       btn.disabled = true;
       btn.textContent = "Uploading...";
 
-      const ext = file.name.split(".").pop() || "png";
-      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext}`;
+      const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const filePath = `${activeOrder.order_code}_${Date.now()}.${ext || "png"}`;
 
       const { error: uploadError } = await sb.storage
         .from(BUCKET_NAME)
@@ -882,29 +927,21 @@
         return;
       }
 
-      const { data: publicUrlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(filePath);
-      const proofUrl = publicUrlData.publicUrl;
-
-      const { data: updated, error: updateError } = await sb
-        .from("orders")
-        .update({
-          payment_proof_url: proofUrl,
-          status: "UNDER_REVIEW",
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", activeOrder.id)
-        .select()
-        .single();
+      const { data, error: rpcError } = await sb.rpc("submit_order_proof", {
+        p_order_code: activeOrder.order_code,
+        p_proof_path: filePath
+      });
+      const updated = Array.isArray(data) ? data[0] : data;
 
       btn.disabled = false;
       btn.textContent = "Upload Proof & Submit for Review";
 
-      if (updateError) {
-        alert("Image uploaded, but failed to update order status: " + updateError.message);
+      if (rpcError || !updated) {
+        alert("Image uploaded, but failed to update order status: " + (rpcError?.message || "Unknown error"));
         return;
       }
 
-      renderOrder(updated);
+      await renderOrder(updated);
       alert("Payment proof uploaded! Your order is now Under Review.");
     }
 
