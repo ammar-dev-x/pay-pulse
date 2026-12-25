@@ -9,7 +9,7 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
 
-  <!-- PIN Login Screen -->
+  <!-- Auth Login Screen -->
   <div id="loginScreen" class="min-h-screen flex items-center justify-center px-4 py-10 bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.12),_transparent_55%)]">
     <div class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-3xl p-7 space-y-6 shadow-2xl backdrop-blur">
       <div class="text-center space-y-2">
@@ -17,23 +17,29 @@
           <span>PayPulse Security</span>
         </div>
         <h1 class="text-2xl font-extrabold tracking-tight text-white">Admin Control Center</h1>
-        <p class="text-xs text-slate-400">Enter your access PIN to manage orders, rates, fees, and payment rotation</p>
+        <p class="text-xs text-slate-400">Sign in with your authorized admin account to manage orders, rates, fees, and rotation</p>
       </div>
 
-      <form id="pinForm" onsubmit="return handlePinLogin(event)" class="space-y-4">
+      <form id="authForm" onsubmit="return handleAuthLogin(event)" class="space-y-4">
+        <div class="space-y-1.5">
+          <label for="emailInput" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Admin Email</label>
+          <input id="emailInput" type="email" autocomplete="email" placeholder="admin@example.com" required
+            class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-400 transition" />
+        </div>
+
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <label for="pinInput" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Access PIN</label>
-            <button id="togglePinBtn" type="button" onclick="togglePinVisibility()"
+            <label for="passwordInput" class="text-xs font-semibold uppercase tracking-wider text-slate-300">Password</label>
+            <button id="togglePasswordBtn" type="button" onclick="togglePasswordVisibility()"
               class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition">
-              <span id="pinToggleLabel">Show Password</span>
+              <span id="passwordToggleLabel">Show Password</span>
             </button>
           </div>
 
           <div class="relative flex items-center">
-            <input id="pinInput" type="password" autocomplete="off" placeholder="Enter your PIN code" required
-              class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-4 py-3.5 pr-12 text-sm font-mono tracking-wider text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-400 transition" />
-            <button type="button" onclick="togglePinVisibility()" aria-label="Toggle PIN visibility"
+            <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Enter your password" required
+              class="w-full bg-slate-950 border border-slate-700 rounded-2xl px-4 py-3.5 pr-12 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-400 transition" />
+            <button type="button" onclick="togglePasswordVisibility()" aria-label="Toggle password visibility"
               class="absolute right-3 text-slate-400 hover:text-emerald-400 p-1.5 rounded-lg transition">
               <svg id="eyeOpenIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -46,13 +52,13 @@
           </div>
         </div>
 
-        <p id="pinError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2 text-center font-medium">
-          Invalid PIN code. Please try again.
+        <p id="authError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2 text-center font-medium">
+          Invalid credentials.
         </p>
 
-        <button type="submit"
-          class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold py-3.5 rounded-2xl transition shadow-lg shadow-emerald-500/15">
-          Unlock Dashboard
+        <button id="loginSubmitBtn" type="submit"
+          class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold py-3.5 rounded-2xl transition shadow-lg shadow-emerald-500/15 disabled:opacity-60">
+          Sign In &amp; Unlock
         </button>
       </form>
     </div>
@@ -67,7 +73,9 @@
           <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
           <h1 class="text-2xl font-extrabold text-white">PayPulse Admin</h1>
         </div>
-        <p class="text-xs sm:text-sm text-slate-400">Exchange rates, rotation controls, payment accounts, proof verification, and orders</p>
+        <p class="text-xs sm:text-sm text-slate-400">
+          Signed in as <span id="adminEmailBadge" class="text-emerald-300 font-mono">...</span>
+        </p>
       </div>
       <div class="flex items-center gap-2.5">
         <button type="button" onclick="loadAllData()"
@@ -210,8 +218,6 @@
   <script>
     const SUPABASE_URL = "https://kwfdfbtixpywaoemgdms.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
-    const ADMIN_PIN = "k9#mP2$vL7@xQ4!nZ8&wR5*";
-    const AUTH_STORAGE_KEY = "paypulse_admin_unlocked";
     const PAYMENT_PROOFS_BUCKET = "payment-proofs";
     const SIGNED_URL_TTL_SECONDS = 600;
 
@@ -219,6 +225,7 @@
 
     let paymentAccounts = [];
     let currentSettingsRow = null;
+    let isBootstrappingAuth = false;
 
     const STATUS_BADGES = {
       PENDING_PROOF: { label: "Pending Proof", cls: "bg-amber-500/15 text-amber-300 border border-amber-500/30" },
@@ -227,9 +234,9 @@
       REJECTED: { label: "Rejected", cls: "bg-rose-500/15 text-rose-300 border border-rose-500/30" }
     };
 
-    function togglePinVisibility() {
-      const input = document.getElementById("pinInput");
-      const label = document.getElementById("pinToggleLabel");
+    function togglePasswordVisibility() {
+      const input = document.getElementById("passwordInput");
+      const label = document.getElementById("passwordToggleLabel");
       const eyeOpen = document.getElementById("eyeOpenIcon");
       const eyeClosed = document.getElementById("eyeClosedIcon");
       if (!input) return;
@@ -241,54 +248,96 @@
       if (eyeClosed) eyeClosed.classList.toggle("hidden", !isHidden);
     }
 
-    function showDashboard() {
+    function showAuthError(msg) {
+      const errEl = document.getElementById("authError");
+      if (!errEl) return;
+      errEl.textContent = msg;
+      errEl.classList.remove("hidden");
+    }
+
+    function clearAuthError() {
+      const errEl = document.getElementById("authError");
+      if (errEl) errEl.classList.add("hidden");
+    }
+
+    function showDashboard(emailText = "") {
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("adminDashboard").classList.remove("hidden");
+      const badge = document.getElementById("adminEmailBadge");
+      if (badge && emailText) badge.textContent = emailText;
       loadAllData();
     }
 
-    function showLogin() {
+    function showLogin(errorMessage = "") {
       document.getElementById("adminDashboard").classList.add("hidden");
       document.getElementById("loginScreen").classList.remove("hidden");
-      const input = document.getElementById("pinInput");
+      const input = document.getElementById("passwordInput");
       if (input) {
         input.value = "";
         input.type = "password";
       }
-      const label = document.getElementById("pinToggleLabel");
+      const label = document.getElementById("passwordToggleLabel");
       if (label) label.textContent = "Show Password";
       const eyeOpen = document.getElementById("eyeOpenIcon");
       const eyeClosed = document.getElementById("eyeClosedIcon");
       if (eyeOpen) eyeOpen.classList.remove("hidden");
       if (eyeClosed) eyeClosed.classList.add("hidden");
-      document.getElementById("pinError").classList.add("hidden");
+
+      if (errorMessage) showAuthError(errorMessage);
+      else clearAuthError();
     }
 
-    function handlePinLogin(event) {
-      if (event) event.preventDefault();
-      const inputEl = document.getElementById("pinInput");
-      const errEl = document.getElementById("pinError");
-      const enteredPin = (inputEl ? inputEl.value : "").trim();
+    async function verifyAdminRole() {
+      if (!sb) return false;
+      const { data, error } = await sb.rpc("is_admin");
+      if (error) return false;
+      return Boolean(data);
+    }
 
-      if (enteredPin === ADMIN_PIN) {
-        try { sessionStorage.setItem(AUTH_STORAGE_KEY, "1"); } catch (_) {}
-        if (errEl) errEl.classList.add("hidden");
-        showDashboard();
-      } else {
-        if (errEl) {
-          errEl.textContent = "Invalid PIN code. Please try again.";
-          errEl.classList.remove("hidden");
+    async function handleAuthLogin(event) {
+      if (event) event.preventDefault();
+      if (!sb) {
+        showAuthError("Supabase client failed to initialize.");
+        return false;
+      }
+
+      const emailEl = document.getElementById("emailInput");
+      const passEl = document.getElementById("passwordInput");
+      const btn = document.getElementById("loginSubmitBtn");
+
+      const email = (emailEl ? emailEl.value : "").trim();
+      const password = passEl ? passEl.value : "";
+
+      clearAuthError();
+      if (btn) btn.disabled = true;
+
+      try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) {
+          showAuthError(error.message || "Invalid email or password.");
+          return false;
         }
-        if (inputEl) {
-          inputEl.value = "";
-          inputEl.focus();
+
+        const allowed = await verifyAdminRole();
+        if (!allowed) {
+          await sb.auth.signOut();
+          showAuthError("Access denied: this account is not authorized as an admin.");
+          return false;
         }
+
+        showDashboard(data?.user?.email || email);
+      } catch (err) {
+        showAuthError(err.message || "Authentication failed.");
+      } finally {
+        if (btn) btn.disabled = false;
       }
       return false;
     }
 
-    function logoutAdmin() {
-      try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
+    async function logoutAdmin() {
+      try {
+        if (sb) await sb.auth.signOut();
+      } catch (_) {}
       showLogin();
     }
 
@@ -811,15 +860,53 @@
       loadOrders();
     }
 
-    try {
-      if (sessionStorage.getItem(AUTH_STORAGE_KEY) === "1") {
-        showDashboard();
-      } else {
-        showLogin();
+    async function bootstrapAdminSession() {
+      if (!sb) {
+        showLogin("Supabase client failed to initialize.");
+        return;
       }
-    } catch (_) {
-      showLogin();
+
+      isBootstrappingAuth = true;
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        if (!session) {
+          showLogin();
+          return;
+        }
+
+        const allowed = await verifyAdminRole();
+        if (!allowed) {
+          await sb.auth.signOut();
+          showLogin("Access denied: this account is not authorized as an admin.");
+          return;
+        }
+
+        showDashboard(session.user?.email || "");
+      } catch (_) {
+        showLogin();
+      } finally {
+        isBootstrappingAuth = false;
+      }
     }
+
+    if (sb) {
+      sb.auth.onAuthStateChange(async (event, session) => {
+        if (isBootstrappingAuth) return;
+        if (event === "SIGNED_OUT" || !session) {
+          showLogin();
+          return;
+        }
+        if (event === "SIGNED_IN") {
+          const allowed = await verifyAdminRole();
+          if (!allowed) {
+            await sb.auth.signOut();
+            showLogin("Access denied: this account is not authorized as an admin.");
+          }
+        }
+      });
+    }
+
+    bootstrapAdminSession();
   </script>
 </body>
 </html>
