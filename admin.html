@@ -766,7 +766,7 @@
           }
 
           return `
-            <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-lg">
+            <div data-order-card="${escapeAttr(order.id)}" class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-lg">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
                 <div class="flex items-center gap-3">
                   <span class="font-mono font-bold text-base text-white bg-slate-950 border border-slate-800 px-3 py-1 rounded-xl">${escapeHtml(order.order_code)}</span>
@@ -803,7 +803,11 @@
                   class="bg-slate-950 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
               </div>
 
-              <div class="flex justify-end">
+              <div class="flex flex-wrap items-center justify-end gap-2.5">
+                <button type="button" onclick="deleteOrder('${escapeAttr(order.id)}', '${escapeAttr(order.order_code)}', '${escapeAttr(order.payment_proof_url || "")}', this)"
+                  class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 font-bold text-sm px-5 py-2.5 rounded-2xl transition">
+                  Delete Order
+                </button>
                 <button type="button" onclick="updateOrder('${escapeAttr(order.id)}')"
                   class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-2.5 rounded-2xl transition">
                   Save Order Update
@@ -838,6 +842,50 @@
       } else {
         alert("Order updated!");
         loadOrders();
+      }
+    }
+
+    async function deleteOrder(orderId, orderCode, proofRaw, btnEl) {
+      if (!sb || !orderId) return;
+      if (!confirm(`Are you sure you want to permanently delete order ${orderCode}?`)) return;
+
+      const prevText = btnEl ? btnEl.textContent : "Delete Order";
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "Deleting...";
+      }
+
+      try {
+        const storagePath = extractStoragePath(proofRaw);
+        if (storagePath) {
+          await sb.storage.from(PAYMENT_PROOFS_BUCKET).remove([storagePath]);
+        }
+
+        const { error } = await sb
+          .from("orders")
+          .delete()
+          .eq("id", orderId);
+
+        if (error) {
+          alert("Failed to delete order: " + error.message);
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = prevText;
+          }
+          return;
+        }
+
+        const cardEl = btnEl?.closest("[data-order-card]");
+        if (cardEl) cardEl.remove();
+        if (!document.querySelector("[data-order-card]")) {
+          loadOrders();
+        }
+      } catch (err) {
+        alert("Error deleting order: " + (err?.message || err));
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = prevText;
+        }
       }
     }
 
