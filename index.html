@@ -6,7 +6,8 @@
   <title>PayPulse — Transfer, Gaming, Recharge &amp; Bills</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+    onerror="if(!this.dataset.fb){this.dataset.fb='1';var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js';document.head.appendChild(s);}"></script>
   <style>
     body {
       background:
@@ -387,6 +388,53 @@
       }
 
       return { url: "", mode: "error", error: "Invalid proof path" };
+    }
+
+    function renderQrReceipt(order) {
+      const qrBox = document.getElementById("qrReceiptBox");
+      const container = document.getElementById("qrcodeContainer");
+      const summary = document.getElementById("qrSummaryText");
+      if (!qrBox || !container || !summary) return;
+
+      if (order.status !== "COMPLETED") {
+        qrBox.classList.add("hidden");
+        return;
+      }
+
+      qrBox.classList.remove("hidden");
+      container.innerHTML = "";
+      container.className = "flex justify-center bg-white p-3 rounded-xl w-fit mx-auto";
+
+      const payload = JSON.stringify({
+        app: "PayPulse",
+        order_code: order.order_code,
+        amount_usd: order.amount_usd,
+        total_payable: `${order.total_payable} ${order.currency}`,
+        ref: order.confirmation_ref || "VERIFIED",
+        status: order.status
+      });
+
+      summary.textContent = `Verified receipt for order ${order.order_code} (${order.total_payable} ${order.currency})`;
+
+      const draw = () => {
+        if (typeof window.QRCode !== "function") {
+          container.className = "bg-slate-900 border border-amber-500/30 p-3 rounded-xl max-w-full mx-auto";
+          container.innerHTML = `<div class="text-xs text-amber-300 font-mono break-all">${escHtml(payload)}</div>`;
+          return;
+        }
+        try {
+          new QRCode(container, { text: payload, width: 150, height: 150 });
+        } catch (_) {
+          container.className = "bg-slate-900 border border-amber-500/30 p-3 rounded-xl max-w-full mx-auto";
+          container.innerHTML = `<div class="text-xs text-amber-300 font-mono break-all">${escHtml(payload)}</div>`;
+        }
+      };
+
+      if (typeof window.QRCode === "function") {
+        draw();
+      } else {
+        setTimeout(draw, 400);
+      }
     }
 
     function renderGamesGrid() {
@@ -879,25 +927,7 @@
         proofMsg.textContent = "No payment proof image uploaded yet.";
       }
 
-      const qrBox = document.getElementById("qrReceiptBox");
-      if (order.status === "COMPLETED") {
-        qrBox.classList.remove("hidden");
-        const container = document.getElementById("qrcodeContainer");
-        container.innerHTML = "";
-        const payload = JSON.stringify({
-          app: "PayPulse",
-          order_code: order.order_code,
-          amount_usd: order.amount_usd,
-          total_payable: `${order.total_payable} ${order.currency}`,
-          ref: order.confirmation_ref || "VERIFIED",
-          status: order.status
-        });
-        new QRCode(container, { text: payload, width: 150, height: 150 });
-        document.getElementById("qrSummaryText").textContent =
-          `Verified receipt for order ${order.order_code} (${order.total_payable} ${order.currency})`;
-      } else {
-        qrBox.classList.add("hidden");
-      }
+      renderQrReceipt(order);
     }
 
     async function uploadProof() {
