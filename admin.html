@@ -212,6 +212,8 @@
     const SUPABASE_ANON_KEY = "sb_publishable_auuYNNUiIZhl2aoaPMaJJw_ubJD6L_x";
     const ADMIN_PIN = "k9#mP2$vL7@xQ4!nZ8&wR5*";
     const AUTH_STORAGE_KEY = "paypulse_admin_unlocked";
+    const PAYMENT_PROOFS_BUCKET = "payment-proofs";
+    const SIGNED_URL_TTL_SECONDS = 600;
 
     const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
@@ -626,6 +628,43 @@
       return false;
     }
 
+    function extractStoragePath(proofValue) {
+      const raw = String(proofValue || "").trim();
+      if (!raw) return "";
+      if (!/^https?:\/\//i.test(raw)) {
+        return raw.replace(/^\/+/, "");
+      }
+      const match = raw.match(/\/storage\/v1\/object\/(?:public|sign)\/payment-proofs\/([^?#]+)/i);
+      return match ? decodeURIComponent(match[1]) : "";
+    }
+
+    async function resolvePaymentProofUrl(proofValue) {
+      const raw = String(proofValue || "").trim();
+      if (!raw) return { url: "", mode: "none" };
+
+      const storagePath = extractStoragePath(raw);
+      if (storagePath && sb) {
+        try {
+          const { data, error } = await sb.storage
+            .from(PAYMENT_PROOFS_BUCKET)
+            .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
+
+          if (!error && data?.signedUrl) {
+            return { url: data.signedUrl, mode: "signed" };
+          }
+          return { url: "", mode: "error", error: error?.message || "Failed to sign URL" };
+        } catch (err) {
+          return { url: "", mode: "error", error: err.message };
+        }
+      }
+
+      if (/^https?:\/\//i.test(raw)) {
+        return { url: raw, mode: "legacy" };
+      }
+
+      return { url: "", mode: "error", error: "Invalid proof path" };
+    }
+
     async function loadOrders() {
       const container = document.getElementById("ordersContainer");
       if (!sb || !container) return;
@@ -646,9 +685,28 @@
           return;
         }
 
-        container.innerHTML = data.map((order) => {
+        const resolvedOrders = await Promise.all(
+          data.map(async (order) => ({
+            order,
+            proof: await resolvePaymentProofUrl(order.payment_proof_url)
+          }))
+        );
+
+        container.innerHTML = resolvedOrders.map(({ order, proof }) => {
           const badge = STATUS_BADGES[order.status] || { label: order.status, cls: "bg-slate-800 text-slate-200 border border-slate-700" };
           const assignedAccText = [order.payment_account_label, order.payment_account_number].filter(Boolean).join(" — ");
+
+          let proofHtml = `<span class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">No payment proof uploaded yet</span>`;
+          if (order.payment_proof_url) {
+            if (proof.url) {
+              const label = proof.mode === "signed"
+                ? "View Payment Proof (Signed 10m)"
+                : "View Payment Proof (Legacy Link)";
+              proofHtml = `<a href="${escapeAttr(proof.url)}" target="_blank" rel="noopener noreferrer" class="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-sky-500/25 transition">${label}</a>`;
+            } else {
+              proofHtml = `<span class="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-xl">Proof restricted / sign failed: ${escapeHtml(proof.error || "Check storage policy")}</span>`;
+            }
+          }
 
           return `
             <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-lg">
@@ -670,11 +728,7 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-3 text-sm">
-                ${
-                  order.payment_proof_url
-                    ? `<a href="${escapeAttr(order.payment_proof_url)}" target="_blank" class="bg-sky-500/15 text-sky-300 border border-sky-500/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-sky-500/25 transition">View Payment Proof</a>`
-                    : `<span class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">No payment proof uploaded yet</span>`
-                }
+                ${proofHtml}
               </div>
 
               <div class="grid sm:grid-cols-3 gap-3 pt-3 border-t border-slate-800">
